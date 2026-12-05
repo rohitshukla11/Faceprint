@@ -264,7 +264,7 @@ ol.steps .detail { overflow-wrap: anywhere; color: var(--grey); }
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .figure { position: absolute; left: 50%; top: 128px; width: 294px; height: 412px; transform: translateX(-50%); -webkit-mask-image: linear-gradient(to bottom, #000 92%, transparent); mask-image: linear-gradient(to bottom, #000 92%, transparent); }
-.figure svg { width: 100%; height: 100%; display: block; }
+.figure img { width: 100%; height: 100%; display: block; object-fit: contain; object-position: bottom; }
 .ribbon { position: absolute; left: calc(50% - 50vw - 80px); right: calc(50% - 50vw - 80px); overflow: hidden; padding: 12px 0; z-index: 1; color: #fff; }
 .ribbon.a { top: 476px; background: var(--violet); transform: rotate(4deg); }
 .ribbon.b { top: 514px; background: #4c5230; transform: rotate(-3deg); }
@@ -303,7 +303,7 @@ ol.steps .detail { overflow-wrap: anywhere; color: var(--grey); }
 .bnum .l { font-family: var(--display); font-weight: 700; font-size: 17px; line-height: 1.35; }
 .bnum .s { font-size: 13px; }
 .bnum.dk { background: var(--ink-line); color: #fff; } .bnum.dk b { color: var(--lime); } .bnum.dk .s { color: var(--grey-dark); }
-.bnum.lm { background: radial-gradient(circle at 85% 15%, #f3fcc9 0, transparent 45%), radial-gradient(circle at 10% 100%, #c9e35f 0, transparent 55%), var(--lime); color: var(--ink); } .bnum.lm .s { color: var(--body-ink); }
+.bnum.lm { background: var(--lime) url(/landing/card-lime.png) center / cover; color: var(--ink); } .bnum.lm .s { color: var(--body-ink); }
 
 .how { background: #fff; overflow: hidden; scroll-margin-top: 16px; }
 .how .wrap { display: flex; flex-direction: column; gap: 48px; }
@@ -323,7 +323,7 @@ ol.steps .detail { overflow-wrap: anywhere; color: var(--grey); }
 .how .side { flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .how .side > p { font-size: 16px; line-height: 1.65; color: var(--body-ink); }
 .cyan { position: relative; aspect-ratio: 5 / 4; overflow: hidden; border-radius: 28px; background: radial-gradient(circle at 70% 30%, #5fd0e4 0, transparent 55%), #25b6d2; }
-.cyan > svg { position: absolute; right: 6%; bottom: 0; width: 62%; height: 92%; }
+.cyan > img.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; transform: scale(1.03); }
 .floatlist { position: absolute; left: 18px; top: 50%; margin-top: -70px; background: #fff; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; box-shadow: 0 12px 30px rgba(18,19,22,.15); }
 .floatlist > span { display: flex; align-items: center; gap: 8px; }
 .floatlist b { font-weight: 600; }
@@ -344,7 +344,7 @@ ol.steps .detail { overflow-wrap: anywhere; color: var(--grey); }
 .excard.p2 { grid-column: 3; grid-row: 2; margin-top: -16px; }
 .excard .lbl { position: absolute; left: 20px; top: 20px; z-index: 1; border-radius: 999px; background: #fff; padding: 6px 12px; font-family: var(--display); font-weight: 700; font-size: 11px; }
 .excard .pic { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 20px; }
-.excard .pic svg { position: absolute; inset: auto 0 0 0; width: 100%; height: 88%; }
+.excard .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; transform: scale(1.04); }
 .excard .bar { position: absolute; left: 24px; right: 24px; bottom: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border-radius: 16px; padding: 10px 12px; }
 .excard .bar b { font-family: var(--display); font-weight: 700; font-size: 14px; display: block; }
 .excard .bar small { font-size: 12px; color: var(--grey); }
@@ -354,13 +354,16 @@ ol.steps .detail { overflow-wrap: anywhere; color: var(--grey); }
 
 .ctasec { background: #fff; overflow: hidden; }
 .ctasec .wrapc { padding: 96px 32px; }
-.band { position: relative; max-width: 1116px; margin: 0 auto; overflow: hidden; border-radius: 24px; padding: 26px 30px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; background: radial-gradient(circle at 90% 0%, #f3fcc9 0, transparent 40%), radial-gradient(circle at 0% 100%, #c9e35f 0, transparent 50%), var(--lime); }
+.band { position: relative; max-width: 1116px; margin: 0 auto; overflow: hidden; border-radius: 24px; padding: 26px 30px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; background: var(--lime) url(/landing/card-lime.png) center / cover; }
 .band h2 { font-family: var(--display); font-weight: 800; font-size: clamp(18px, 2.2vw, 24px); line-height: 1.25; }
 .band .acts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .avstack { display: flex; }
 .avstack > span { margin-left: -12px; border: 3px solid #fff; border-radius: 50%; }
 .avstack > span:first-child { margin-left: 0; }
 
+.av-img { display: block; flex-shrink: 0; overflow: hidden; border-radius: 50%; border: 0 solid #fff; vertical-align: middle; position: relative; }
+.av-img img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); display: block; }
+h2 .av-img { display: inline-block; }
 .sil { display: inline-flex; align-items: flex-end; justify-content: center; overflow: hidden; border-radius: 50%; flex-shrink: 0; }
 
 /* ---------------------------------------------------------------- motion */

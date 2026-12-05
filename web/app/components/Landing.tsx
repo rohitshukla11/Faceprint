@@ -5,7 +5,18 @@
  * the CTA band. No photographs: every figure is an abstract shape.
  */
 import { useState } from "react";
-import { Bust, Footer, IconArrow, IconChevron, Sil, useCountUp, useInView } from "./Shell";
+import { Footer, IconArrow, IconChevron, useCountUp, useInView } from "./Shell";
+
+const IMG = "/landing";
+/** A round avatar from the landing images (AI-generated example faces, no real person). */
+function Av({ n, size, ring }: { n: number; size: number; ring?: boolean }) {
+  return (
+    <span className="av-img" aria-hidden="true" style={{ width: size, height: size, ...(ring ? { borderWidth: 4 } : {}) }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`${IMG}/avatar-${n}.png`} alt="" />
+    </span>
+  );
+}
 
 const RIBBON_A = ["Advertising", "Social", "Editorial", "Product", "Campaigns"];
 const RIBBON_B = ["Agents prove a human with Self", "You set the terms", "Paid per render on Celo", "Verify any render"];
@@ -58,7 +69,7 @@ function Hero() {
       </header>
       <div className="stage">
         <h1 className="headline m-drop"><span className="texture">YOUR FACE</span><br />YOUR TERMS</h1>
-        <div className="figure m-rise" aria-hidden="true"><Bust /></div>
+        <div className="figure m-rise" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`${IMG}/hero-cutout.webp`} alt="" /></div>
         <Ribbon words={RIBBON_A} dir="l" cls="a" />
         <Ribbon words={RIBBON_B} dir="r" cls="b" />
       </div>
@@ -84,9 +95,9 @@ function Benefits() {
           <article className={`bfeature ${c("rv")}`} style={{ transitionDelay: ".1s" }}>
             <span className="toggle outline" aria-hidden="true"><i /><i /></span>
             <div className="deco" aria-hidden="true">
-              <span className="a1"><Sil n={4} size={86} /></span>
+              <span className="a1"><Av n={1} size={86} ring /></span>
               <span className="line" />
-              <span className="a2"><Sil n={2} size={96} /></span>
+              <span className="a2"><Av n={2} size={96} ring /></span>
             </div>
             <span className="tag">For brands</span>
             <h3>AGENTS PROVE A HUMAN. CREATORS SET THE TERMS.</h3>
@@ -127,7 +138,7 @@ function HowItWorks() {
   const rows = [
     { n: 3, label: "Advertising licence", dot: "ok", state: "licensed" },
     { n: 4, label: "Social render", dot: "wait", state: "paying" },
-    { n: 1, label: "Product licence", dot: "bad", state: "revoked" },
+    { n: 5, label: "Product licence", dot: "bad", state: "revoked" },
   ];
   return (
     <section id="how" className="how">
@@ -160,11 +171,11 @@ function HowItWorks() {
           <div className={`side ${c("rv")}`} style={{ transitionDelay: ".3s" }}>
             <p>Anything outside your terms is refused before a render starts. You choose everything else, and you can revoke a licence in one transaction.</p>
             <div className="cyan">
-              <Bust from="#ECE6FD" to="#6D3FE0" glow="#FFFFFF" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}<img className="cover" src={`${IMG}/portrait-cyan.png`} alt="" />
               <div className={`floatlist ${c("from-l")}`} style={{ transitionDelay: ".7s" }}>
                 {rows.map((r) => (
                   <span key={r.label}>
-                    <Sil n={r.n} size={28} />
+                    <Av n={r.n} size={28} />
                     <b>{r.label}</b>
                     <span className="st"><span className={`dot ${r.dot}`} />{r.state}</span>
                   </span>
@@ -180,9 +191,9 @@ function HowItWorks() {
 }
 
 const EXAMPLES = [
-  { frame: "f-violet", from: "#F4C9D6", to: "#C27A92", glow: "#FFFFFF" },
-  { frame: "f-ribbons", from: "#F6D9A8", to: "#C08A3E", glow: "#FFFFFF" },
-  { frame: "f-sky", from: "#ECE6FD", to: "#8B5CF6", glow: "#DCF37B" },
+  { photo: "portrait-pink.png", frame: "card-violet.png" },
+  { photo: "portrait-glasses.png", frame: "card-ribbons.png" },
+  { photo: "portrait-curly.png", frame: "card-sky.png" },
 ];
 const TILTS = ["-7deg", "-3deg", "6deg"];
 
@@ -197,17 +208,17 @@ function Examples() {
       </svg>
       <div ref={ref} className="exgrid">
         <div className={`exhead rv${seen ? " in" : ""}`}>
-          <h2>LICENSE YOUR <Sil n={5} size={40} /><br />FACE</h2>
+          <h2>LICENSE YOUR <Av n={7} size={40} /><br />FACE</h2>
           <span className="arrows">
             <button type="button" aria-label="Previous card" onClick={() => setShift((s) => (s + EXAMPLES.length - 1) % EXAMPLES.length)}><IconArrow left /></button>
             <button type="button" aria-label="Next card" onClick={() => setShift((s) => (s + 1) % EXAMPLES.length)}><IconArrow /></button>
           </span>
         </div>
         {shown.map((ex, i) => (
-          <a key={ex.frame} href="/dashboard" className={`excard p${i} ${ex.frame} card-in${seen ? " in" : ""}`}
-            style={{ transform: seen ? `rotate(${TILTS[i]})` : "translateX(160px) rotate(8deg)", transitionDelay: `${0.1 + i * 0.18}s` }}>
-            <span className="lbl">EXAMPLE · ILLUSTRATION</span>
-            <div className="pic" style={{ background: "rgba(255,255,255,.55)" }}><Bust from={ex.from} to={ex.to} glow={ex.glow} /></div>
+          <a key={ex.photo} href="/dashboard" className={`excard p${i} card-in${seen ? " in" : ""}`}
+            style={{ backgroundImage: `url(${IMG}/${ex.frame})`, backgroundSize: "cover", transform: seen ? `rotate(${TILTS[i]})` : "translateX(160px) rotate(8deg)", transitionDelay: `${0.1 + i * 0.18}s` }}>
+            <span className="lbl">EXAMPLE · AI-GENERATED</span>
+            <div className="pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`${IMG}/${ex.photo}`} alt="An AI-generated example face, not a real person" /></div>
             <div className="bar">
               <span><b>YOUR FACE HERE</b><small>Licence once, paid per render</small></span>
               <span className="pill k-ink sm" style={{ fontSize: 12 }}>Continue as Creator</span>
@@ -227,7 +238,7 @@ function Cta() {
         <div className={`band rv${seen ? " in" : ""}`}>
           <h2>LICENSE YOUR FACE TO AI.<br />YOUR TERMS, PAID PER RENDER.</h2>
           <span className="acts">
-            <span className="avstack" aria-hidden="true"><Sil n={0} size={44} /><Sil n={1} size={44} /><Sil n={3} size={44} /></span>
+            <span className="avstack" aria-hidden="true"><Av n={6} size={44} /><Av n={8} size={44} /><Av n={5} size={44} /></span>
             <a href="/dashboard" className="pill k-outline-dark">License your face</a>
             <a href="/verify" className="pill k-ink">Verify a render</a>
           </span>
