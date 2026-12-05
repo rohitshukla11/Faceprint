@@ -1,6 +1,7 @@
 /**
  * End-to-end demo on Celo Sepolia (spends testnet CELO/USDC only):
  *   0. the user's account registers a fresh synthetic licence (creator role)
+ * Self Agent IDs are checked on Celo mainnet (SELF_CHAIN, default celo); money stays on Sepolia.
  *   1. anon-bot (no Self Agent ID)            → 403 unverified_agent
  *   2. cafe agent (Self + Altana escrow)      → paid, rendered, receipt (settle tx tagged)
  *   3. cafe agent again                       → blocked: over its Altana daily spend cap
@@ -13,7 +14,7 @@
  */
 import { existsSync } from "node:fs";
 import { formatUnits, parseEventLogs, type Hash } from "viem";
-import { render } from "../agent/src/cli.js";
+import { render, selfSessionFile } from "../agent/src/cli.js";
 import { encodeDoNotList } from "../packages/chain/src/dnl.js";
 import { publicClientFor, walletFromEnv } from "../packages/chain/src/chains.js";
 import { NETWORKS } from "../packages/chain/src/networks.js";
@@ -38,7 +39,7 @@ const ok = (b: boolean, m: string) => { console.log(`${b ? "PASS" : "FAIL"}  ${m
 const health = await fetch(new URL("/health", url)).then((r) => r.json()).catch(() => null);
 const pre = {
   service: health ? `${url} up (${JSON.stringify(health)})` : `NOT reachable at ${url}`,
-  selfSession: existsSync(new URL("../.self/cafe-agent.session.json", import.meta.url)),
+  selfSession: `${selfSessionFile()}: ${existsSync(new URL(`../${selfSessionFile()}`, import.meta.url)) ? "present" : "missing"}`,
   altanaSession: existsSync(new URL("../.agent/cafe-agent.altana-session.json", import.meta.url)),
   cafeErc8004: d.agents?.["cafe-agent"]?.erc8004AgentId,
   cafeSelfAgentId: d.agents?.["cafe-agent"]?.selfAgentId ?? "pending QR scan",

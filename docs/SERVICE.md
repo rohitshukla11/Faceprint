@@ -7,7 +7,7 @@ other agents: `GET /.well-known/faceprint.json`. Health: `GET /health`.
 
 | # | Check | Refusal |
 |---|---|---|
-| 1 | **Self Agent ID**: `SelfAgentVerifier` for the network, `requireAge(18)`, credentials included. The service also refuses when credentials cannot be read (the SDK lets that through) and runs its own name-based OFAC check (`ofac[1]` name+DOB and `ofac[2]` name+YOB must pass). | 403 `{error:"unverified_agent", reason}` |
+| 1 | **Self Agent ID**: `SelfAgentVerifier` on `SELF_CHAIN` (default **Celo mainnet**, real documents; payments can still settle on Sepolia), `requireAge(18)`, credentials included. The service also refuses when credentials cannot be read (the SDK lets that through) and runs its own name-based OFAC check (`ofac[1]` name+DOB and `ofac[2]` name+YOB must pass). | 403 `{error:"unverified_agent", reason}` |
 | 2 | **Identity binding**: `x-faceprint-agent-id` names the agent's ERC-8004 id; its owner must be the same human as the Self agent. Its `agentWallet` is who pays escrow. | 403 `agent_identity_mismatch` |
 | 3 | **Per-human quota**: keyed on the Self human (registry `ownerOf`), so all of that human's agents share it. Default 10 renders per UTC day. | 429 `quota_exceeded` |
 | 4 | **Licence**: `renderStatus(licenceId, format)` on the registry. | 404 `not_found`, 403 `revoked` / `expired` / `out_of_terms` (`render_cap_reached`, `format_not_allowed`) |
@@ -60,7 +60,7 @@ pnpm demo:sepolia -- --send   # anon refused → cafe paid + receipt → over ca
 ```
 
 Environment: `SERVICE_PRIVATE_KEY`, `ATTRIBUTION_CODE`; optional
-`FACEPRINT_REGISTRY` (else `deployments/`), `PUBLIC_URL`, `PORT`, `DATA_DIR`,
+`SELF_CHAIN` (`celo` default, or `celoSepolia`), `FACEPRINT_REGISTRY` (else `deployments/`), `PUBLIC_URL`, `PORT`, `DATA_DIR`,
 `QUOTA_PER_HUMAN_PER_DAY`, `ESCROW_QUOTE_TTL_SECONDS`,
 `X402_FACILITATOR_API_KEY`, `UPSTASH_REDIS_REST_URL` / `_TOKEN`.
 

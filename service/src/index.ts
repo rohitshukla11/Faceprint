@@ -56,10 +56,12 @@ const facilitator = new HTTPFacilitatorClient({
 const approveTx = await chain.ensureAllowance(NETWORKS[config.chain].token.address, 10n ** 12n);
 if (approveTx) console.log(`approved registry for ${NETWORKS[config.chain].token.symbol}: ${approveTx}`);
 
-const app = createApp({ config, chain, verifier: new SelfVerifier(config.chain, pub as never), renderer, store, facilitator });
+// Self is read from its own chain (default mainnet), payments from config.chain
+const selfPub = config.selfChain === config.chain ? pub : publicClientFor(config.selfChain);
+const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator });
 serve({ fetch: app.fetch, port: config.port }, () =>
   console.log(
     `faceprint-service on :${config.port} (${config.chain}, registry ${config.registry}, service ${chain.serviceAddress}, ` +
-      `renderer ${renderer.name}, exact settle ${config.facilitatorApiKey ? "on" : "off: no X402_FACILITATOR_API_KEY"})`,
+      `Self on ${config.selfChain}, renderer ${renderer.name}, exact settle ${config.facilitatorApiKey ? "on" : "off: no X402_FACILITATOR_API_KEY"})`,
   ),
 );

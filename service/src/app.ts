@@ -106,7 +106,7 @@ export function createApp(deps: Deps) {
       endpoint: `${config.publicUrl}/render`,
       method: "POST",
       body: { licenceId: "uint", format: Object.keys(FORMAT), prompt: "string (<=1000)" },
-      auth: "Self Agent ID request signature (x-self-agent-signature, x-self-agent-timestamp); adult human, OFAC name check",
+      auth: `Self Agent ID request signature (x-self-agent-signature, x-self-agent-timestamp), agent registered with Self on eip155:${NETWORKS[config.selfChain].chainId} (registry ${NETWORKS[config.selfChain].self.registry}); adult human, OFAC name check`,
       identity: `${AGENT_ID_HEADER}: your ERC-8004 agentId on ${net.erc8004.identity} (owner must be your Self human; its agentWallet pays escrow)`,
       payment: { x402Version: 2, schemes: ["exact", ESCROW_SCHEME], network, registry: config.registry },
       quota: `${config.quotaPerHumanPerDay} renders per human per UTC day`,

@@ -92,3 +92,13 @@ describe("renderers", () => {
     await expect(r.render({ licenceId: 1n, format: "1:1", prompt: "x" })).rejects.toBeInstanceOf(RenderCapError);
   });
 });
+
+describe("config", async () => {
+  const { loadConfig } = await import("../src/config.js");
+  const base = { FACEPRINT_CHAIN: "celoSepolia", FACEPRINT_REGISTRY: "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a", ATTRIBUTION_CODE: "celo_x" };
+  it("verifies Self on Celo mainnet by default, whatever chain payments use", () => {
+    expect(loadConfig(base)).toMatchObject({ chain: "celoSepolia", selfChain: "celo" });
+    expect(loadConfig({ ...base, SELF_CHAIN: "celoSepolia" }).selfChain).toBe("celoSepolia");
+    expect(() => loadConfig({ ...base, SELF_CHAIN: "base" })).toThrow();
+  });
+});

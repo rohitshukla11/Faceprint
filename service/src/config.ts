@@ -4,6 +4,12 @@ import type { Address } from "viem";
 
 export interface ServiceConfig {
   chain: ChainName;
+  /**
+   * Chain whose Self Agent ID registry vouches for agents. Default Celo mainnet
+   * (real documents), independent of where payments settle: on Sepolia the
+   * demo pays in test USDC while the humans behind the agents are real.
+   */
+  selfChain: ChainName;
   port: number;
   /** base URL other agents use to reach this service (for the x402 resource field) */
   publicUrl: string;
@@ -30,8 +36,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const code = env.ATTRIBUTION_CODE;
   if (!code) throw new Error("ATTRIBUTION_CODE is required");
   const port = Number(env.PORT ?? 8402);
+  const selfChain = (env.SELF_CHAIN ?? "celo") as ChainName;
+  if (selfChain !== "celo" && selfChain !== "celoSepolia") throw new Error("SELF_CHAIN must be celo or celoSepolia");
   return {
     chain,
+    selfChain,
     port,
     publicUrl: env.PUBLIC_URL ?? `http://localhost:${port}`,
     registry,

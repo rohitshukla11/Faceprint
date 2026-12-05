@@ -2,7 +2,9 @@
  * Brand agent CLI.
  *   pnpm --filter @faceprint/agent render -- --as cafe --licence 2 --format 9:16 --prompt "…" [--url http://localhost:8402] [--out out.svg]
  *
- * --as cafe: signs every request with its Self Agent ID key (.self/cafe-agent.session.json),
+ * --as cafe: signs every request with its Self Agent ID key. Self lives on SELF_CHAIN
+ *   (default celo mainnet: real documents) even when payments run on Sepolia:
+ *   .self/cafe-agent.mainnet.session.json (mainnet) or .self/cafe-agent.session.json (testnet),
  *   names its ERC-8004 identity (deployments: cafe-agent), and on 402 pays the
  *   faceprint-escrow job from the account's Altana wallet with its session key
  *   (CAFE_AGENT_SESSION_KEY + .agent/cafe-agent.altana-session.json from grant:session):
@@ -37,12 +39,16 @@ export function loadAgentEnv(): ChainName {
 const json = (p: URL) => JSON.parse(readFileSync(p, "utf8"));
 const deployments = (name: ChainName) => json(new URL(`deployments/${name === "celo" ? "mainnet" : "sepolia"}.json`, ROOT));
 
-function selfAgentFor(name: ChainName): SelfAgent {
-  const p = new URL(".self/cafe-agent.session.json", ROOT);
-  if (!existsSync(p)) throw new Error("no .self/cafe-agent.session.json: register the cafe agent with Self first");
+export const selfChain = (): ChainName => ((process.env.SELF_CHAIN ?? "celo") === "celoSepolia" ? "celoSepolia" : "celo");
+export const selfSessionFile = (c: ChainName = selfChain()) => `.self/cafe-agent${c === "celo" ? ".mainnet" : ""}.session.json`;
+
+function selfAgentFor(): SelfAgent {
+  const c = selfChain();
+  const p = new URL(selfSessionFile(c), ROOT);
+  if (!existsSync(p)) throw new Error(`no ${selfSessionFile(c)}: register the cafe agent with Self on ${c} first`);
   const privateKey = json(p).secrets?.agentPrivateKey as string | undefined;
   if (!privateKey) throw new Error("cafe Self session has no agent key");
-  return new SelfAgent({ privateKey, network: name === "celo" ? "mainnet" : "testnet" });
+  return new SelfAgent({ privateKey, network: c === "celo" ? "mainnet" : "testnet" });
 }
 
 function altanaSession(name: ChainName) {
@@ -62,7 +68,7 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
   const log = (...m: unknown[]) => { if (!a.quiet) console.log(...m); };
   const body = JSON.stringify({ licenceId: Number(a.licence), format: a.format, prompt: a.prompt });
   const endpoint = new URL("/render", a.url).toString();
-  const self = a.as === "cafe" ? selfAgentFor(name) : undefined;
+  const self = a.as === "cafe" ? selfAgentFor() : undefined;
   const erc8004Id = d.agents?.[a.as === "cafe" ? "cafe-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
 
   const post = async (extra: Record<string, string> = {}) => {
@@ -79,7 +85,7 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
     return { status: res.status, body: out, step, payTx };
   };
 
-  log(`→ ${a.as} POST ${endpoint} licence #${a.licence} ${a.format}${self ? ` (Self agent ${self.address})` : " (no Self)"}`);
+  log(`→ ${a.as} POST ${endpoint} licence #${a.licence} ${a.format}${self ? ` (Self agent ${self.address} on ${selfChain()})` : " (no Self)"}`);
   const first = await post();
   if (first.status !== 402) return done(first, "request");
 

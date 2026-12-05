@@ -65,7 +65,7 @@ class FakeFacilitator implements Facilitator {
 
 let chain: FakeChain, verifier: FakeVerifier, facilitator: FakeFacilitator, store: FileStore, dir: string, renderer: Renderer;
 const config: ServiceConfig = {
-  chain: "celoSepolia", port: 0, publicUrl: "http://test", registry: REGISTRY, dataDir: "", quotaPerHumanPerDay: 3, escrowQuoteTtlSeconds: 600,
+  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", registry: REGISTRY, dataDir: "", quotaPerHumanPerDay: 3, escrowQuoteTtlSeconds: 600,
   facilitatorUrl: "http://facilitator", attributionCode: "celo_ec48d82b2245", renderReal: false, realMaxImagesPerDay: 20, realMaxUsdMicrosPerDay: 1_000_000,
 };
 const app = () => createApp({ config, chain, verifier, renderer, store, facilitator });
