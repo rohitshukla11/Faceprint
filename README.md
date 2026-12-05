@@ -6,6 +6,10 @@ render. Consent is recorded on-chain on Celo and can be revoked at any time.
 Faceprint is the Celo build of Likeness, which exists on other chains; this
 repo is new code written from 5 Dec 2026.
 
+There is one user account type: the same wallet can license its own face
+(creator) and run a brand agent with an Altana wallet (brand). See
+[docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+
 > Status: scaffold. Contract + attribution helper implemented; service, agent
 > and web are stubs.
 
@@ -18,7 +22,7 @@ repo is new code written from 5 Dec 2026.
 | `service/` | Render service (stub): x402 seller, Self Agent ID verifier |
 | `agent/` | Brand agent (stub): Altana session-key wallet, x402 buyer |
 | `web/` | Next.js app (placeholder): creator dashboard, Verify page |
-| `docs/` | `REFERENCE.md`, `RESEARCH.md`, `HACKATHON.md` |
+| `docs/` | `ACCOUNTS.md`, `ALTANA-SPIKE.md`, `REFERENCE.md`, `RESEARCH.md`, `HACKATHON.md` |
 
 ## Chains
 

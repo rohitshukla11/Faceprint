@@ -1,0 +1,77 @@
+# Accounts
+
+Faceprint has **one user account type**, as in Likeness. A user's wallet can do
+both of these, and the same login shows both:
+
+- **Creator**: register licences on their own face (price, cap, formats,
+  do-not list, expiry) and revoke them.
+- **Brand**: own a brand agent (its ERC-8004 identity) and the Altana wallet the
+  agent spends from, and grant the agent its keys.
+
+There are no separate creator or brand account types, and Faceprint never makes
+extra wallets for a user.
+
+## Who holds which key
+
+| Kind | Keys | Held by |
+|---|---|---|
+| User account | the user's own wallet | the user, on their own machine |
+| Brand agent's own keys | Self Agent ID key (linked to the account's human); Altana session key (cap, allowlist, expiry, revocable) | the agent; granted by the user's account |
+| Platform | deployer / registry owner; `faceprint-service` (render service + ERC-8004 owner); `anon-bot` (unverified demo agent) | Faceprint |
+
+The agent never holds the account's key.
+
+## Paying for your own face
+
+Allowed. If the payer is the licence's creator, the registry records the render
+as **self-paid**: `selfPaid` is set on the job, on the receipt, and on the
+`JobPaid` and `RenderSettled` events (both the escrow and the direct path). A
+self-paid render counts against the licence cap like any other, and the money
+ends up back with the same account. Dashboards label these renders; they are
+never hidden or merged with brand-paid ones.
+
+## Where this shows up
+
+| Part | What it does |
+|---|---|
+| Contract | No self-dealing block; `selfPaid` flag (Foundry tests `test_selfPaid_*`). Registry v2 on Sepolia: [`0x912fdf9f…730a`](https://celo-sepolia.blockscout.com/address/0x912fdf9f84f4c7790f99bf124b5f18dc132e730a). |
+| Service | Does not refuse a creator paying for their own face; `payerLabel()` gives "self-paid" or "paid by brand". |
+| Agent CLI | Runs on the account's machine; the agent gets only its own keys. |
+| Scripts | `USER_PRIVATE_KEY` is the account (`licence` for the creator role, the brand agent owned by it). It is never generated. |
+| Dashboard (later) | One login; Creator and Brand tabs; self-paid renders labelled. |
+
+## Sepolia demo
+
+One wallet, `0x68343Aa0…10f2`, is the account: it holds licence #1 on registry
+v2 and owns `cafe-agent` (ERC-8004 #1231, moved there from a retired key). It is
+also the Self human for both Self registrations. On Sepolia the same key happens
+to be the platform deployer too; on mainnet the deployer is a separate key.
+
+Retired (extra user wallets from before this model, swept to the account):
+`0x6D9e963A…7fC3` (old `cafe-agent` owner) and `0x1A840eC6…729b` (synthetic
+creator). The Altana spike ran before this change; see [ALTANA-SPIKE.md](ALTANA-SPIKE.md).
+
+## Mainnet real job
+
+Two independent people, each with their own account of this same type: a café
+owner acting as brand, and a creator acting as creator. Each signs with their
+own wallet on their own machine; Faceprint's mainnet key file holds platform
+keys only.
+
+## Open question: which address is the Altana wallet
+
+An Altana wallet's address is the EOA of its admin key (EIP-7702). Two ways to
+make the account own it:
+
+1. **The account's own EOA is the Altana wallet.** Simplest: one address does
+   everything. But Altana signs the 7702 authorization with `chainId: 0`
+   (seen on-chain in [`0xb6bc54a5`](https://celo-sepolia.blockscout.com/tx/0xb6bc54a579f6d5aa31a7dcfa1b5660c40531862ca179f582662db946067b4ac7)),
+   so the signed delegation is valid on any chain where that EOA's nonce matches,
+   and the SDK also sets the wallet up on Ethereum for Celo (`provisionAlso`).
+   For a personal wallet that holds other assets, that is a real exposure.
+2. **A separate Altana wallet owned by the account.** The account owns the
+   brand agent, and the agent's ERC-8004 `agentWallet` is set to the Altana
+   wallet with that wallet's signature: an on-chain link from account to wallet.
+   The Altana admin key stays with the user, next to their account key.
+
+The scripts support both (`ALTANA_WALLET_KEY_VAR`). Waiting on a decision.

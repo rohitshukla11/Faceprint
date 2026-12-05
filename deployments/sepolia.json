@@ -1,7 +1,7 @@
 {
   "chainId": 11142220,
   "registry": {
-    "address": "0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+    "address": "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a",
     "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
     "service": "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f",
     "token": {
@@ -13,18 +13,18 @@
         "version": "2"
       }
     },
-    "deployTx": "0xa7cf64d732a54ce727da7c0ca77882eababb4d6ef1786ec9d540192b16c52cef",
-    "block": "43174447",
+    "deployTx": "0xd97bfeaa519d9b6b5ee47d7ee4ff8e75dd3f7481a6a18facf45418a3302b91b6",
+    "block": "43176237",
     "setupTxs": {
-      "setTokenAllowed": "0x8e44c52a9328f979dccc2f2740cf132618dccb0946fbdac05b3fd288b137a1d2",
-      "setService": "0xe05b476d7885aa67bd727bd662ed0e536b97d621507ee9c9513a3835807b11ee"
+      "setTokenAllowed": "0xc50da31f25983a1bd18cb095cd2f911c6e08c3270348228c3489feead805cc7c",
+      "setService": "0xb347467de2ee84810ca0159a55e0908252466e85b7613369f835bc054a66d207"
     },
     "attributionVerified": true,
     "sourceVerified": {
       "sourcify": "exact_match",
-      "sourcifyUrl": "https://repo.sourcify.dev/11142220/0xe344b053a8935acb887863bb6201b6fc9cbc2320",
-      "blockscout": "submitted (standard-input, constructor args include ERC-8021 suffix); rate-limited at check time"
-    }
+      "sourcifyUrl": "https://repo.sourcify.dev/11142220/0x912fdf9f84f4c7790f99bf124b5f18dc132e730a"
+    },
+    "version": "v2: selfPaid flag on Job, Receipt, JobPaid, RenderSettled"
   },
   "agents": {
     "faceprint-service": {
@@ -36,12 +36,14 @@
       "tagVerified": true
     },
     "cafe-agent": {
-      "owner": "0x6D9e963A42c719D42794fd07edb7196992277fC3",
+      "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
       "erc8004Registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
       "erc8004AgentId": "1231",
       "registerTx": "0xd317f185012c3da008842d5b951d1c3065db280ccaf00ce894d065dac6304ba5",
       "self": true,
-      "tagVerified": true
+      "tagVerified": true,
+      "previousOwner": "0x6D9e963A42c719D42794fd07edb7196992277fC3",
+      "adoptTx": "0x054d5f0bea8fa6d08837f9c4fe201157d19a1b1af08fb737c0aee4a4955f38c5"
     },
     "anon-bot": {
       "owner": "0x5EB7f15720C93D94F55E54dd4841e88c8F1A82Fc",
@@ -51,5 +53,47 @@
       "self": false,
       "tagVerified": true
     }
-  }
+  },
+  "previousRegistries": [
+    {
+      "address": "0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+      "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "service": "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f",
+      "token": {
+        "address": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+        "symbol": "USDC",
+        "decimals": 6,
+        "eip712": {
+          "name": "USDC",
+          "version": "2"
+        }
+      },
+      "deployTx": "0xa7cf64d732a54ce727da7c0ca77882eababb4d6ef1786ec9d540192b16c52cef",
+      "block": "43174447",
+      "setupTxs": {
+        "setTokenAllowed": "0x8e44c52a9328f979dccc2f2740cf132618dccb0946fbdac05b3fd288b137a1d2",
+        "setService": "0xe05b476d7885aa67bd727bd662ed0e536b97d621507ee9c9513a3835807b11ee"
+      },
+      "attributionVerified": true,
+      "sourceVerified": {
+        "sourcify": "exact_match",
+        "sourcifyUrl": "https://repo.sourcify.dev/11142220/0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+        "blockscout": "submitted (standard-input, constructor args include ERC-8021 suffix); rate-limited at check time"
+      },
+      "replacedAt": "2026-12-05T08:43:51.546Z"
+    }
+  ],
+  "licences": [
+    {
+      "id": "1",
+      "registry": "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a",
+      "creator": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "priceAtomic": "20000",
+      "cap": 10,
+      "formats": 7,
+      "expiry": "1797065192",
+      "tx": "0xc08538e820a9f88122417f79fde11ac026958fb3ee2a5bbcd7abb234ff05befc",
+      "synthetic": true
+    }
+  ]
 }

@@ -12,6 +12,10 @@ admin key and bypass the session cap, which is why the escrow path exists.)
 Script: [`packages/chain/scripts/altana-spike.ts`](../packages/chain/scripts/altana-spike.ts).
 Evidence (tx hashes, quotes, on-chain `spendInfos` reads): [`deployments/altana-spike-sepolia.json`](../deployments/altana-spike-sepolia.json).
 
+> Ran before the one-account model ([ACCOUNTS.md](ACCOUNTS.md)), against registry v1
+> (`0xe344b053…2320`), with a separate synthetic creator wallet and a separate Altana
+> admin key. The session-key behaviour it proves does not depend on who owns the wallet.
+
 ## Setup
 
 | | |
