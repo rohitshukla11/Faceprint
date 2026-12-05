@@ -11,7 +11,16 @@ export async function login(address: string, sign: (message: string) => Promise<
   const b = await r.json();
   if (!r.ok) throw new Error(b.error ?? "login failed");
   sessionStorage.setItem(TOKEN_KEY(address), b.token);
+  window.dispatchEvent(new Event(TOKEN_EVENT));
   return b.token as string;
+}
+
+/** Fired when this tab signs in or out, so the header and the page agree. */
+export const TOKEN_EVENT = "faceprint:token";
+export function forgetToken(address?: string) {
+  if (!address) return;
+  sessionStorage.removeItem(TOKEN_KEY(address));
+  window.dispatchEvent(new Event(TOKEN_EVENT));
 }
 
 export async function api<T = any>(path: string, init: RequestInit & { token?: string } = {}): Promise<T> {

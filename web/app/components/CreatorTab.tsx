@@ -66,103 +66,115 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
   const active = all.filter((l) => !l.revoked && l.expiry * 1000 > now);
   const earned = all.reduce((s, l) => s + BigInt(l.earnedAtomic), 0n);
   const renders = all.reduce((s, l) => s + l.renders, 0);
+  const photos = all.filter((l) => !l.revoked).reduce((s, l) => s + l.photos, 0);
 
   return (
-    <div data-testid="creator-tab">
-      <div className="card">
-        <div className="profile">
-          <div className="mark">{address.slice(2, 3).toUpperCase()}</div>
+    <div className="stack" data-testid="creator-tab">
+      <section className="surface profile" aria-label="Your creator profile">
+        <div className="bigav" aria-hidden="true">{address.slice(2, 3).toUpperCase()}</div>
+        <div className="body">
           <div>
-            <div className="eyebrow">Creator profile</div>
-            <h1 className="title">{short(address)}</h1>
-            <p className="sub" style={{ margin: "6px 0 0" }}>Brands&apos; agents render ads with your face only on your licence terms, and pay per render straight to your wallet.</p>
-            <div className="chips">
-              <span className="chip lime">● On {NET.chainId === 42220 ? "Celo" : "Celo Sepolia"}</span>
-              <span className="chip amber">◆ Synthetic faces only (demo)</span>
-              <a className="chip wait" href={addrUrl(address)} target="_blank" rel="noreferrer">Paid to {short(address)} ↗</a>
-              <a className="chip sky" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">Terms on-chain ↗</a>
+            <span className="eyebrow">Creator profile</span>
+            <h1>{short(address)}</h1>
+            <p className="sub">Brands&apos; agents render ads with your face only on your licence terms, and pay per render straight to your wallet.</p>
+          </div>
+          <div className="chips">
+            {active.length ? <span className="chip lime">● Listed</span> : <span className="chip">No active licence</span>}
+            <span className="chip amber">Synthetic faces only (demo)</span>
+            <a className="chip sky" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">Terms on Celo ↗</a>
+            <a className="chip violet" href={addrUrl(address)} target="_blank" rel="noreferrer">Paid to {short(address)} ↗</a>
+          </div>
+          <p className="tiny muted">Testnet demo: your licences and every render receipt are public on {NET.chainId === 42220 ? "Celo" : "Celo Sepolia"}. Your reference photos are not: they are stored encrypted.</p>
+        </div>
+      </section>
+
+      <section className="stats" aria-label="Your numbers">
+        <div className="stat accent"><span className="k">Earned ({NET.token.symbol})</span><span className="v" data-testid="earned">{fmtToken(earned)}</span><span className="n"><a href={addrUrl(address)} target="_blank" rel="noreferrer">On the explorer ↗</a></span></div>
+        <div className="stat"><span className="k">Renders</span><span className="v">{licences ? renders : "—"}</span><span className="n">paid and settled</span></div>
+        <div className="stat"><span className="k">Active licences</span><span className="v">{licences ? active.length : "—"}</span></div>
+        <div className="stat"><span className="k">Revoked</span><span className="v">{licences ? all.filter((l) => l.revoked).length : "—"}</span></div>
+        <div className="stat"><span className="k">Photos</span><span className="v">{licences ? photos : "—"}</span><span className="n">encrypted, never public</span></div>
+      </section>
+
+      {last && <div className="okbar" data-testid="last-result">{last.text} {last.tx && <a href={txUrl(last.tx)} target="_blank" rel="noreferrer">Transaction ↗</a>}</div>}
+      {err && <div className="errbox" data-testid="creator-error">{err}</div>}
+
+      <section className="limepanel" aria-label="Create a licence">
+        <div>
+          <h2>Set your terms</h2>
+          <p className="lead">A new licence on your face: one transaction from your wallet. Anything outside these terms is refused before a render starts.</p>
+        </div>
+        <div className="inner">
+          <div className="fgrid">
+            <label className="f">Price per render ({NET.token.symbol})<input data-testid="price" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></label>
+            <label className="f">Render cap<input data-testid="cap" type="number" min={1} value={cap} onChange={(e) => setCap(Number(e.target.value))} /></label>
+            <label className="f">Licence length (days)<input data-testid="days" type="number" min={1} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
+          </div>
+          <div className="fgroup">
+            <span>Formats</span>
+            <div className="checks">
+              {Object.keys(FORMAT).map((f) => (
+                <label key={f}><input type="checkbox" checked={formats.includes(f)} onChange={(e) => setFormats(e.target.checked ? [...formats, f] : formats.filter((x) => x !== f))} />{f}</label>
+              ))}
             </div>
           </div>
+          <div className="fgroup">
+            <span>Never use my face for</span>
+            <div className="checks">
+              {(Object.keys(DNL_CATEGORIES) as DnlCategory[]).map((c) => (
+                <label key={c}><input type="checkbox" checked={dnl.includes(c)} onChange={(e) => setDnl(e.target.checked ? [...dnl, c] : dnl.filter((x) => x !== c))} />{c}</label>
+              ))}
+            </div>
+          </div>
+          <label className="f">Other words (comma separated)<input value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="e.g. crypto, energy drink" /></label>
+          <span className="row">
+            <button type="button" className="btn k-ink lg" data-testid="create-licence" disabled={!!busy || !formats.length} onClick={create}>{busy === "create" ? "Confirm in your wallet…" : "Create licence"}</button>
+            <span className="small muted">One transaction on Celo, tagged for attribution.</span>
+          </span>
         </div>
-      </div>
-
-      <div className="stats">
-        <div className="stat dark"><div className="k">Earned</div><div className="v" data-testid="earned">{fmtToken(earned)}</div><div className="s">from on-chain receipts</div></div>
-        <div className="stat"><div className="k">Active licences</div><div className="v">{licences ? active.length : "…"}</div></div>
-        <div className="stat"><div className="k">Renders</div><div className="v">{renders}</div><div className="s">paid and settled</div></div>
-        <div className="stat"><div className="k">Revoked</div><div className="v">{all.filter((l) => l.revoked).length}</div></div>
-      </div>
-
-      {last && <div className="notice plain" data-testid="last-result">{last.text} {last.tx && <a href={txUrl(last.tx)} target="_blank" rel="noreferrer">view tx ↗</a>}</div>}
-      {err && <p className="err" data-testid="creator-error">{err}</p>}
-
-      <div className="panel-lime">
-        <h2>Your terms</h2>
-        <p className="sub">A new licence on your face: one transaction from your wallet. Everything not allowed here is refused before any render.</p>
-        <div className="inner">
-          <div className="grid">
-            <label>Price per render ({NET.token.symbol})<input data-testid="price" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></label>
-            <label>Render cap<input data-testid="cap" type="number" min={1} value={cap} onChange={(e) => setCap(Number(e.target.value))} /></label>
-            <label>Licence length (days)<input data-testid="days" type="number" min={1} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
-          </div>
-          <h3>Formats</h3>
-          <div className="checks">
-            {Object.keys(FORMAT).map((f) => (
-              <label key={f}><input type="checkbox" checked={formats.includes(f)} onChange={(e) => setFormats(e.target.checked ? [...formats, f] : formats.filter((x) => x !== f))} />{f}</label>
-            ))}
-          </div>
-          <h3>Never use my face for</h3>
-          <div className="checks">
-            {(Object.keys(DNL_CATEGORIES) as DnlCategory[]).map((c) => (
-              <label key={c}><input type="checkbox" checked={dnl.includes(c)} onChange={(e) => setDnl(e.target.checked ? [...dnl, c] : dnl.filter((x) => x !== c))} />{c}</label>
-            ))}
-          </div>
-          <label style={{ marginTop: 14 }}>Other words (comma separated)<input value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="e.g. crypto, energy drink" /></label>
-          <div className="row" style={{ marginTop: 16 }}>
-            <button className="btn" data-testid="create-licence" disabled={!!busy || !formats.length} onClick={create}>{busy === "create" ? "Confirm in your wallet…" : "Create licence"}</button>
-          </div>
-        </div>
-      </div>
+      </section>
 
       {open && <Photos key={open} licenceId={open} token={token} onDone={load} />}
 
-      <div className="cols" style={{ marginBottom: 16 }}>
-        <div className="card">
-          <h2>Your licences ({all.length})</h2>
-          <p className="sub">Revoke in one tap: renders stop at once and your reference photos are deleted.</p>
-          {!licences ? <p className="muted">Loading…</p> : !all.length ? <p className="muted">No licences yet.</p> : (
-            <div className="list" data-testid="licences">
+      <div className="grid2">
+        <section className="surface lg" aria-label="Your licences">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2>Your licences ({all.length})</h2>
+            {licences && <span className="small muted">{active.length} active · {all.filter((l) => l.revoked).length} revoked</span>}
+          </div>
+          {!licences ? <p className="muted">Loading…</p> : !all.length ? <p className="muted">No licences yet. Set your terms above.</p> : (
+            <ul className="list" data-testid="licences">
               {all.map((l) => {
                 const expired = l.expiry * 1000 < now;
                 return (
-                  <div className="item" key={l.id} data-licence={l.id}>
-                    <div className="main">
-                      <div className="t">
+                  <li className="li" key={l.id} data-licence={l.id}>
+                    <span className="main">
+                      <span className="t">
                         <a href={txUrl(l.registerTx)} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>Licence #{l.id}</a>
-                        {l.revoked ? <span className="chip bad">revoked</span> : expired ? <span className="chip wait">expired</span> : <span className="chip ok">active</span>}
-                      </div>
-                      <div className="d">
-                        {fmtToken(l.pricePerRender)} per render · {l.renderCount}/{l.renderCap} used · {l.formats.join(" ")} · earned {fmtToken(l.earnedAtomic)} · photos <span data-testid={`photos-${l.id}`}>{l.photos}</span> · until {new Date(l.expiry * 1000).toLocaleDateString()}
-                      </div>
-                    </div>
-                    <div className="row" style={{ flexWrap: "nowrap" }}>
-                      {!l.revoked && !expired && <button className="btn secondary sm" onClick={() => setOpen(open === l.id ? undefined : l.id)}>Photos</button>}
-                      {!l.revoked && <button className="btn danger sm" data-testid={`revoke-${l.id}`} disabled={!!busy} onClick={() => revoke(l.id)}>{busy === `revoke-${l.id}` ? "Revoking…" : "Revoke"}</button>}
-                    </div>
-                  </div>
+                        {l.revoked ? <span className="status bad">revoked</span> : expired ? <span className="status">expired</span> : <span className="status ok">active</span>}
+                      </span>
+                      <span className="d">
+                        {fmtToken(l.pricePerRender)} per render · {l.renderCount}/{l.renderCap} used · {l.formats.join(" ")} · earned {fmtToken(l.earnedAtomic)} · photos <span data-testid={`photos-${l.id}`}>{l.photos}</span> · until {new Date(l.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                      </span>
+                    </span>
+                    <span className="row">
+                      {!l.revoked && !expired && <button type="button" className="k-quiet" onClick={() => setOpen(open === l.id ? undefined : l.id)}>Photos</button>}
+                      {!l.revoked && <button type="button" className="btn k-danger sm" data-testid={`revoke-${l.id}`} disabled={!!busy} onClick={() => revoke(l.id)}>{busy === `revoke-${l.id}` ? "Revoking…" : "Revoke"}</button>}
+                    </span>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </div>
-        <div className="card dark">
-          <div className="eyebrow">Your public record</div>
-          <p style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3, margin: "10px 0 16px" }}>Anyone can check whether an ad of your face was licensed and paid, straight from the registry on Celo, without trusting Faceprint.</p>
-          <div className="row">
-            <a className="btn lime" href="/verify">Verify a render</a>
-            <a className="btn ghost-dark" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">The registry ↗</a>
-          </div>
-        </div>
+        </section>
+        <section className="inkpanel" style={{ padding: 24 }} aria-label="Your public record">
+          <span className="eyebrow">Your public record</span>
+          <h2>Anyone can check whether an ad of your face was licensed and paid, straight from the registry on Celo, without trusting Faceprint.</h2>
+          <span className="row">
+            <a className="btn k-lime sm" href="/verify">Verify a render</a>
+            <a className="pill k-ghost-dark sm" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">The registry ↗</a>
+          </span>
+        </section>
       </div>
     </div>
   );
@@ -204,26 +216,28 @@ function Photos({ licenceId, token, onDone }: { licenceId: string; token?: strin
   };
 
   return (
-    <div className="card violet" data-testid="photos-panel">
-      <div className="eyebrow" style={{ color: "var(--violet-deep)" }}>Consent</div>
-      <h2>Reference photos for licence #{licenceId}</h2>
-      <p className="sub">Up to 5 PNG, JPEG or WebP, 5 MB each. Stored encrypted, never public; private previews expire after 5 minutes.</p>
+    <section className="surface lg" data-testid="photos-panel" aria-label="Reference photos">
+      <div>
+        <span className="eyebrow">Consent</span>
+        <h2>Reference photos for licence #{licenceId}</h2>
+        <p className="sub">Up to 5 PNG, JPEG or WebP, 5 MB each. Stored encrypted, never public; private previews expire after 5 minutes.</p>
+      </div>
       <pre className="terms" data-testid="terms">{terms ?? "Loading the licence terms…"}</pre>
       <label className="consent">
         <input type="checkbox" data-testid="consent" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>I consent: these are photos of me (synthetic for this demo) and brands may render ads with them on exactly these terms.</span>
       </label>
-      <div className="row">
-        <input type="file" data-testid="files" accept="image/png,image/jpeg,image/webp" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} />
-        <button className="btn" data-testid="upload" disabled={!agree || !files.length || !terms || busy} onClick={upload}>{busy ? "Sign in your wallet…" : "Sign consent and upload"}</button>
-      </div>
-      {msg && <p className="muted" data-testid="upload-result">{msg}</p>}
+      <span className="row">
+        <input type="file" data-testid="files" accept="image/png,image/jpeg,image/webp" multiple style={{ maxWidth: 360 }} onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} />
+        <button type="button" className="btn k-ink" data-testid="upload" disabled={!agree || !files.length || !terms || busy} onClick={upload}>{busy ? "Sign in your wallet…" : "Sign consent and upload"}</button>
+      </span>
+      {msg && <p className="small muted" data-testid="upload-result">{msg}</p>}
       {items.length > 0 && (
         <div className="thumbs" data-testid="thumbs">
           {items.map((i) => <img key={i.id} src={`${SERVICE_URL}${i.link}`} alt="reference (synthetic)" />)}
         </div>
       )}
-      {!token && <p className="muted">Sign in to see your private previews.</p>}
-    </div>
+      {!token && <p className="small muted">Sign in to see your private previews.</p>}
+    </section>
   );
 }

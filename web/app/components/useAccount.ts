@@ -1,17 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useAccount, useConnect, useSignMessage } from "wagmi";
-import { login, savedToken } from "../lib/api";
+import { useAccount, useConnect, useDisconnect, useSignMessage } from "wagmi";
+import { TOKEN_EVENT, forgetToken, login, savedToken } from "../lib/api";
 
-/** Connected wallet + service login token (one account for both tabs). */
+/** Connected wallet + service login token (one account for both sides; header and page stay in step). */
 export function useFaceprintAccount() {
   const { address, isConnected, chainId } = useAccount();
   const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const [token, setToken] = useState<string>();
   const [miniPay, setMiniPay] = useState(false);
 
-  useEffect(() => { setToken(savedToken(address)); }, [address]);
+  useEffect(() => {
+    const read = () => setToken(savedToken(address));
+    read();
+    window.addEventListener(TOKEN_EVENT, read);
+    return () => window.removeEventListener(TOKEN_EVENT, read);
+  }, [address]);
   // MiniPay's browser injects its wallet: connect at once, no button
   useEffect(() => {
     const eth = (window as unknown as { ethereum?: { isMiniPay?: boolean } }).ethereum;
@@ -24,7 +30,8 @@ export function useFaceprintAccount() {
 
   const signIn = async () => {
     if (!address) return;
-    setToken(await login(address, (message) => signMessageAsync({ message })));
+    await login(address, (message) => signMessageAsync({ message }));
   };
-  return { address, isConnected, chainId, token, signIn, miniPay };
+  const signOut = () => { forgetToken(address); disconnect(); };
+  return { address, isConnected, chainId, token, signIn, signOut, miniPay };
 }

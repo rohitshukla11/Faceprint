@@ -9,23 +9,37 @@ const KNOWN_SETTLE = "0x45cbef384d0553c70effa1e4ad2bef03e9a9c5efe9a64e4da46fcfc2
 const RENDER_LICENCE = process.env.E2E_RENDER_LICENCE ?? "4";
 
 async function connectAndSignIn(page: Page) {
-  await page.goto("/");
-  await page.getByTestId("connect-injected").click();
+  await page.goto("/dashboard");
+  await page.getByTestId("connect-card").getByTestId("connect-injected").click();
   await page.getByTestId("sign-in").click();
   await expect(page.getByTestId("signed-in")).toBeVisible();
 }
 
 test.describe.configure({ mode: "serial" });
 
-test("anonymous bot is refused before any 402", async ({ page }) => {
+test("landing page is the same for everyone and opens the app", async ({ page }) => {
+  await injectWallet(page, "USER_PRIVATE_KEY");
   await page.goto("/");
+  await expect(page.getByTestId("landing")).toContainText("YOUR TERMS");
+  // sections reveal on scroll: scroll through once, then back to the top
+  for (let y = 0; y < 6000; y += 400) { await page.mouse.wheel(0, 400); await page.waitForTimeout(120); }
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${SHOTS}landing.png`, fullPage: true });
+  await page.getByTestId("open-app").scrollIntoViewIfNeeded();
+  await page.getByTestId("open-app").click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByTestId("connect-card")).toBeVisible();
+});
+
+test("anonymous bot is refused before any 402", async ({ page }) => {
+  await page.goto("/dashboard");
   await page.getByTestId("anon").click();
   const r = page.getByTestId("anon-result");
   await expect(r).toContainText("refused 403");
   await expect(r).toContainText("unverified_agent");
   await expect(r).toContainText("no 402 issued");
   await expect(r.locator('[data-step="self"]')).toHaveAttribute("data-state", "fail");
-  await page.screenshot({ path: `${SHOTS}landing.png`, fullPage: true });
 });
 
 test("creator tab shows earnings and licences from the chain (read-only)", async ({ page }) => {

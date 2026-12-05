@@ -1,10 +1,14 @@
 "use client";
+/**
+ * The brand workspace: who the brand is, its numbers, "Set up once" (Altana wallet, agent identity, spending session),
+ * a brief for the managed agent, and its receipts beside the agent's live activity.
+ */
 import { useCallback, useEffect, useState } from "react";
 import { formatEther, formatUnits, parseEther, parseUnits, type Address, type Hex } from "viem";
 import { caip10, registrationRecord, toDataUri } from "@faceprint/chain/erc8004";
 import { NETWORKS } from "@faceprint/chain/networks";
 import { api, sse } from "../lib/api";
-import { NET, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../lib/config";
+import { NET, REGISTRY, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../lib/config";
 import * as altana from "../lib/altana";
 import { registerIdentity, sendCelo, setAgentWallet, transferToken } from "../lib/tx";
 import { Steps, type Step } from "./Steps";
@@ -22,8 +26,11 @@ type Agent = {
 type Receipt = { receiptId: string; licenceId: string; amount: string; format: string; label: string; txHash: string; renderHash: string; scheme: string; payer: string };
 type Run = (n: string, fn: () => Promise<void>) => Promise<void>;
 type Note = (n: { text: string; tx?: string }) => void;
+type RenderResult = { status: number; body?: any; payTx?: string };
 
-export function BrandTab({ address, token }: { address: Address; token?: string }) {
+const SetPill = ({ ok, yes, no }: { ok: boolean; yes: string; no: string }) => <span className={`status ${ok ? "ok" : "amber"}`}>{ok ? yes : no}</span>;
+
+export function BrandTab({ address, token }: { address: Address; token: string }) {
   const [agents, setAgents] = useState<Agent[]>();
   const [receipts, setReceipts] = useState<Receipt[]>();
   const [err, setErr] = useState<string>();
@@ -31,12 +38,14 @@ export function BrandTab({ address, token }: { address: Address; token?: string 
   const [bal, setBal] = useState<{ celo: bigint; token: bigint }>();
   const [busy, setBusy] = useState<string>();
   const [note, setNote] = useState<{ text: string; tx?: string }>();
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [result, setResult] = useState<RenderResult>();
+  const [rendering, setRendering] = useState(false);
 
   useEffect(() => { setAdminKey(altana.storedAdminKey(address)); }, [address]);
   const wallet = adminKey ? altana.walletAddressOf(adminKey) : undefined;
 
   const load = useCallback(async () => {
-    if (!token) return;
     try {
       setAgents((await api<{ agents: Agent[] }>("/brand/agents", { token })).agents);
       setReceipts((await api<{ receipts: Receipt[] }>("/brand/receipts", { token })).receipts);
@@ -52,139 +61,171 @@ export function BrandTab({ address, token }: { address: Address; token?: string 
     setBusy(undefined);
   };
 
-  if (!token) return (
-    <div className="panel-lime" data-testid="brand-tab">
-      <h2>Your brand workspace</h2>
-      <div className="inner"><p style={{ margin: 0 }}>Sign in (one signature, no transaction) to manage your brand agent.</p></div>
-    </div>
-  );
+  const render = async (agent: Agent, body: { licenceId: string; format: string; prompt: string }) => {
+    setRendering(true); setSteps([]); setResult(undefined);
+    try {
+      await sse(`/brand/agents/${agent.id}/render`, body, token, (ev, d) => {
+        if (ev === "step") setSteps((s) => [...s, d]);
+        if (ev === "done") setResult(d);
+      });
+    } catch (e) { setResult({ status: 0, body: { error: (e as Error).message } }); }
+    setRendering(false);
+    void load(); void loadBal();
+  };
+
   const agent = agents?.[0];
   const budget = agent?.status.budget;
   const live = !!(agent?.session && agent.status.sessionLive);
+  const done: [boolean, boolean, boolean] = [!!bal && bal.token > 0n, !!agent && agent.status.self.verified && !!agent.erc8004AgentId, live];
+  const n = done.filter(Boolean).length;
 
   return (
-    <div data-testid="brand-tab">
-      <div className="card">
-        <div className="profile">
-          <div className="mark lime">B</div>
+    <div className="stack" data-testid="brand-tab">
+      <section className="surface profile" aria-label="Your brand workspace">
+        <div className="bigav" aria-hidden="true">{address.slice(2, 3).toUpperCase()}</div>
+        <div className="body">
           <div>
-            <div className="eyebrow">Brand workspace</div>
-            <h1 className="title">{agent ? agent.name : "Your brand agent"}</h1>
-            <p className="sub" style={{ margin: "6px 0 0" }}>Your agent buys licensed renders on your behalf: it proves a human with Self, pays per render from your Altana wallet, and every render gets an on-chain receipt.</p>
-            <div className="chips">
-              <span className="chip">Managed agent</span>
-              {agent && (agent.status.self.verified ? <span className="chip ok">✓ Self agent #{agent.status.self.selfAgentId}</span> : <span className="chip wait">Self: not registered</span>)}
-              {agent && (agent.erc8004AgentId ? <span className="chip sky">ERC-8004 #{agent.erc8004AgentId}</span> : <span className="chip wait">ERC-8004: none</span>)}
-              {agent && (live ? <span className="chip lime">● Session live</span> : <span className="chip bad">Session off</span>)}
-            </div>
+            <span className="eyebrow">Brand workspace</span>
+            <h1>{short(address)}</h1>
+            <p className="sub">Your agent{agent ? ` (${agent.name})` : ""} proves a human with Self, pays per render from your Altana wallet inside the session you granted, and every render gets an on-chain receipt.</p>
+          </div>
+          <div className="chips">
+            <span className="chip violet">Altana: {bal ? `${Number(formatUnits(bal.token, NET.token.decimals)).toFixed(2)} ${NET.token.symbol}` : "—"}</span>
+            {agent && (agent.status.self.verified ? <span className="chip lime">✓ Self agent #{agent.status.self.selfAgentId}</span> : <span className="chip">Self: not registered</span>)}
+            {agent?.erc8004AgentId && <span className="chip sky">ERC-8004 #{agent.erc8004AgentId}</span>}
+            {agent && (live ? <span className="chip sky">Up to {fmtToken(agent.session!.capAtomic)} a day</span> : <span className="chip">No spending session</span>)}
+            <a className="chip" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">The registry ↗</a>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="notice" data-testid="managed-notice"><strong>Managed agent.</strong> {MANAGED_NOTICE}</div>
+      <section className="stats" aria-label="Your numbers">
+        <div className="stat accent"><span className="k">Spent today</span><span className="v">{budget ? fmtToken(budget.spent) : "—"}</span><span className="n">{budget ? `of ${fmtToken(budget.limit)} daily cap` : "no live session"}</span></div>
+        <div className="stat"><span className="k">Altana balance</span><span className="v">{bal ? Number(formatUnits(bal.token, NET.token.decimals)).toFixed(2) : "—"}</span><span className="n">{bal ? `${NET.token.symbol} · ${Number(formatEther(bal.celo)).toFixed(3)} CELO for fees` : "no wallet in this browser"}</span></div>
+        <div className="stat"><span className="k">Daily cap</span><span className="v">{live ? Number(formatUnits(BigInt(agent!.session!.capAtomic), NET.token.decimals)).toFixed(2) : "—"}</span><span className="n">{live ? `${NET.token.symbol}, enforced by the account` : "grant a session"}</span></div>
+        <div className="stat"><span className="k">Session ends</span><span className="v">{live ? new Date(agent!.session!.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</span><span className="n">{live ? new Date(agent!.session!.expiry * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "no live session"}</span></div>
+        <div className="stat"><span className="k">Receipts</span><span className="v">{receipts ? receipts.length : "—"}</span><span className="n">verifiable on-chain</span></div>
+      </section>
 
-      <div className="stats">
-        <div className="stat dark"><div className="k">Budget used today</div><div className="v">{budget ? fmtToken(budget.spent) : "—"}</div><div className="s">{budget ? `of ${fmtToken(budget.limit)} daily cap` : "no live session"}</div></div>
-        <div className="stat"><div className="k">Altana balance</div><div className="v">{bal ? `${Number(formatUnits(bal.token, NET.token.decimals)).toFixed(2)} ${NET.token.symbol}` : "—"}</div><div className="s">{bal ? `${Number(formatEther(bal.celo)).toFixed(3)} CELO for fees` : "no wallet in this browser"}</div></div>
-        <div className="stat"><div className="k">Session ends</div><div className="v">{live ? new Date(agent!.session!.expiry * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—"}</div><div className="s">{live ? new Date(agent!.session!.expiry * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "grant one below"}</div></div>
-        <div className="stat"><div className="k">Receipts</div><div className="v">{receipts ? receipts.length : "…"}</div><div className="s">verifiable on-chain</div></div>
-      </div>
+      <p className="note" data-testid="managed-notice"><strong>Managed agent.</strong> {MANAGED_NOTICE}</p>
+      {note && <div className="okbar" data-testid="brand-note">{note.text} {note.tx && <a href={txUrl(note.tx)} target="_blank" rel="noreferrer">Transaction ↗</a>}</div>}
+      {err && <div className="errbox" data-testid="brand-error">{err}</div>}
 
-      {note && <div className="notice plain" data-testid="brand-note">{note.text} {note.tx && <a href={txUrl(note.tx)} target="_blank" rel="noreferrer">view tx ↗</a>}</div>}
-      {err && <p className="err" data-testid="brand-error">{err}</p>}
+      <section className="setup on-dark" aria-label="Set up once">
+        <div className="hd">
+          <h2>Set up once</h2>
+          <span className="prog" aria-label={`${n} of 3 done`}>{n} of 3 <span style={{ display: "flex", gap: 4 }}>{done.map((d, i) => <i key={i} className={d ? "on" : ""} />)}</span></span>
+        </div>
+        <div className="cards">
+          <WalletCard address={address} adminKey={adminKey} setAdminKey={setAdminKey} wallet={wallet} bal={bal} busy={busy} run={run} loadBal={loadBal} setNote={setNote} ok={done[0]} />
+          <section className="setcard" aria-label="Agent identity">
+            <div className="hd"><h3>2 · Agent identity</h3><SetPill ok={done[1]} yes="Verified" no="To do" /></div>
+            {!agents ? <p className="small muted">Loading…</p> : !agent ? (
+              <>
+                <p className="small muted">Create the agent that buys renders for you. Its keys are generated and sealed on the service.</p>
+                <button type="button" className="btn k-ink sm" data-testid="create-agent" disabled={!!busy} onClick={() => run("agent", async () => { await api("/brand/agents", { method: "POST", token, body: JSON.stringify({ name: "brand agent" }) }); await load(); })}>Create managed agent</button>
+              </>
+            ) : (
+              <AgentIdentity agent={agent} owner={address} token={token} adminKey={adminKey} wallet={wallet} busy={busy} run={run} reload={load} setNote={setNote} />
+            )}
+          </section>
+          <section className="setcard" aria-label="Spending session">
+            <div className="hd"><h3>3 · Spending session</h3><SetPill ok={live} yes="Live" no="To do" /></div>
+            {agent ? <SessionCard agent={agent} token={token} adminKey={adminKey} busy={busy} run={run} reload={load} setNote={setNote} /> : <p className="small muted">Create the agent first.</p>}
+          </section>
+        </div>
+      </section>
 
-      {agent && <RenderPanel agent={agent} token={token} onDone={() => { void load(); void loadBal(); }} />}
+      {agent && <BriefPanel busy={rendering} onRun={(b) => render(agent, b)} />}
 
-      <div className="cols" style={{ marginBottom: 16 }}>
-        <div className="card">
-          <div className="eyebrow">Step 1</div>
-          <h2>Altana wallet</h2>
-          <p className="sub">Holds your ad budget. Its admin key is generated in this browser and stays here (never sent to the service). Back it up.</p>
-          {!adminKey ? (
-            <div className="row">
-              <button className="btn" data-testid="create-altana" onClick={() => setAdminKey(altana.newAdminKey(address))}>Create Altana wallet</button>
-              <ImportKey onImport={(k) => { altana.importAdminKey(address, k); setAdminKey(k as Hex); }} />
+      <div className="gridmain">
+        <div className="stack">
+          <section className="surface lg" aria-label="Renders and receipts">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <h2>Renders and receipts</h2>
+              {receipts && <span className="small muted">{receipts.filter((r) => r.label !== "self-paid").length} paid by brand · {receipts.filter((r) => r.label === "self-paid").length} self-paid</span>}
             </div>
-          ) : (
-            <>
-              <dl className="kv">
-                <dt>Address</dt><dd className="mono" data-testid="altana-address"><a href={addrUrl(wallet!)} target="_blank" rel="noreferrer">{wallet}</a></dd>
-                <dt>Balance</dt><dd data-testid="altana-balance">{bal ? `${formatUnits(bal.token, NET.token.decimals)} ${NET.token.symbol} · ${Number(formatEther(bal.celo)).toFixed(3)} CELO` : "…"}</dd>
-              </dl>
-              <p className="sub" style={{ margin: "12px 0 10px" }}>
-                Fund it with {NET.token.symbol} (pays for renders) and CELO (relay fees: about 0.42 CELO per session grant, 0.19 per paid render on Sepolia).
-              </p>
-              <div className="row">
-                <button className="btn secondary sm" disabled={!!busy} onClick={() => run("fund-usdc", async () => { const r = await transferToken(wallet!, parseUnits("0.1", NET.token.decimals)); setNote({ text: `Sent 0.1 ${NET.token.symbol} to the Altana wallet.`, tx: r.hash }); await loadBal(); })}>Send 0.1 {NET.token.symbol}</button>
-                <button className="btn secondary sm" disabled={!!busy} onClick={() => run("fund-celo", async () => { const r = await sendCelo(wallet!, parseEther("0.5")); setNote({ text: "Sent 0.5 CELO to the Altana wallet.", tx: r.hash }); await loadBal(); })}>Send 0.5 CELO</button>
-                <button className="btn secondary sm" onClick={() => void loadBal()}>Refresh</button>
+            <p className="small muted">Paid by your account (Altana wallet, agent, or you). Renders of your own licences show as self-paid.</p>
+            {!receipts ? <p className="muted">Loading…</p> : !receipts.length ? <p className="muted">No renders yet. Brief your agent above.</p> : (
+              <div className="tiles" data-testid="receipts">
+                {receipts.map((r) => (
+                  <article className="tile" key={r.receiptId}>
+                    <div className="top"><b>Receipt #{r.receiptId}</b><span className={`status ${r.label === "self-paid" ? "amber" : "ok"}`}>{r.label}</span></div>
+                    <span className="amt">{fmtToken(r.amount)}</span>
+                    <dl className="facts">
+                      <div><dt>Licence</dt><dd>#{r.licenceId}</dd></div>
+                      <div><dt>Format</dt><dd>{r.format}</dd></div>
+                      <div><dt>Paid by</dt><dd>{r.scheme === "exact" ? "x402" : "escrow"}</dd></div>
+                    </dl>
+                    <span className="acts">
+                      <a className="k-quiet" href={`/verify?q=${r.renderHash}`}>Verify</a>
+                      <a className="k-quiet" href={txUrl(r.txHash)} target="_blank" rel="noreferrer">Settle ↗</a>
+                    </span>
+                  </article>
+                ))}
               </div>
-            </>
-          )}
+            )}
+          </section>
+          <AnonBot />
         </div>
-
-        <div className="card">
-          <div className="eyebrow">Step 2</div>
-          <h2>Agent identity</h2>
-          {!agents ? <p className="muted">Loading…</p> : !agent ? (
-            <>
-              <p className="sub">Create the agent that will buy renders for you. Its keys are generated and sealed on the service.</p>
-              <button className="btn" data-testid="create-agent" disabled={!!busy} onClick={() => run("agent", async () => { await api("/brand/agents", { method: "POST", token, body: JSON.stringify({ name: "brand agent" }) }); await load(); })}>Create managed agent</button>
-            </>
-          ) : (
-            <AgentIdentity agent={agent} owner={address} token={token} adminKey={adminKey} wallet={wallet} busy={busy} run={run} reload={load} setNote={setNote} />
-          )}
-        </div>
+        <Activity steps={steps} result={result} busy={rendering} />
       </div>
-
-      {agent && <SessionCard agent={agent} token={token} adminKey={adminKey} busy={busy} run={run} reload={load} setNote={setNote} />}
-
-      <div className="card">
-        <h2>Renders and receipts</h2>
-        <p className="sub">Paid by your account (Altana wallet, agent, or you). Renders of your own licences show as self-paid.</p>
-        {!receipts ? <p className="muted">Loading…</p> : !receipts.length ? <p className="muted">No renders yet.</p> : (
-          <div className="tiles" data-testid="receipts">
-            {receipts.map((r) => (
-              <div className="tile" key={r.receiptId}>
-                <div className="top">
-                  <a href={`/verify?q=${r.renderHash}`} style={{ fontWeight: 600, textDecoration: "none" }}>Receipt #{r.receiptId}</a>
-                  <span className={`chip ${r.label === "self-paid" ? "amber" : "ok"}`}>{r.label}</span>
-                </div>
-                <div className="amt">{fmtToken(r.amount)}</div>
-                <div className="meta">Licence #{r.licenceId} · {r.format} · {r.scheme === "exact" ? "x402 exact" : "escrow"}</div>
-                <a className="mono" href={txUrl(r.txHash)} target="_blank" rel="noreferrer">settle {short(r.txHash)} ↗</a>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <AnonBot />
     </div>
+  );
+}
+
+function WalletCard(p: {
+  address: Address; adminKey: Hex | null; setAdminKey: (k: Hex) => void; wallet?: Address; bal?: { celo: bigint; token: bigint };
+  busy?: string; run: Run; loadBal: () => Promise<void>; setNote: Note; ok: boolean;
+}) {
+  const { address, adminKey, setAdminKey, wallet, bal, busy, run, loadBal, setNote } = p;
+  return (
+    <section className="setcard" aria-label="Altana wallet">
+      <div className="hd"><h3>1 · Altana wallet</h3><SetPill ok={p.ok} yes="Funded" no={adminKey ? "Fund it" : "To do"} /></div>
+      {!adminKey ? (
+        <>
+          <p className="small muted">Holds your ad budget. Its admin key is generated in this browser and never sent to the service. Back it up.</p>
+          <span className="row">
+            <button type="button" className="btn k-ink sm" data-testid="create-altana" onClick={() => setAdminKey(altana.newAdminKey(address))}>Create Altana wallet</button>
+            <ImportKey onImport={(k) => { altana.importAdminKey(address, k); setAdminKey(k as Hex); }} />
+          </span>
+        </>
+      ) : (
+        <>
+          <dl className="kv small">
+            <dt>Address</dt><dd className="mono" data-testid="altana-address"><a href={addrUrl(wallet!)} target="_blank" rel="noreferrer">{wallet}</a></dd>
+            <dt>Balance</dt><dd data-testid="altana-balance">{bal ? `${formatUnits(bal.token, NET.token.decimals)} ${NET.token.symbol} · ${Number(formatEther(bal.celo)).toFixed(3)} CELO` : "…"}</dd>
+          </dl>
+          <p className="tiny muted">{NET.token.symbol} pays for renders; CELO pays relay fees (about 0.42 per session grant, 0.19 per paid render on Sepolia).</p>
+          <span className="row">
+            <button type="button" className="k-quiet" disabled={!!busy} onClick={() => run("fund-usdc", async () => { const r = await transferToken(wallet!, parseUnits("0.1", NET.token.decimals)); setNote({ text: `Sent 0.1 ${NET.token.symbol} to the Altana wallet.`, tx: r.hash }); await loadBal(); })}>+ 0.1 {NET.token.symbol}</button>
+            <button type="button" className="k-quiet" disabled={!!busy} onClick={() => run("fund-celo", async () => { const r = await sendCelo(wallet!, parseEther("0.5")); setNote({ text: "Sent 0.5 CELO to the Altana wallet.", tx: r.hash }); await loadBal(); })}>+ 0.5 CELO</button>
+            <button type="button" className="k-quiet" onClick={() => void loadBal()}>Refresh</button>
+          </span>
+        </>
+      )}
+    </section>
   );
 }
 
 function ImportKey({ onImport }: { onImport: (k: string) => void }) {
   const [show, setShow] = useState(false);
   const [k, setK] = useState("");
-  if (!show) return <button className="btn secondary" onClick={() => setShow(true)}>Import existing key</button>;
+  if (!show) return <button type="button" className="k-quiet" onClick={() => setShow(true)}>Import key</button>;
   return (
-    <span className="row">
-      <input type="password" placeholder="0x… admin key" value={k} onChange={(e) => setK(e.target.value)} style={{ width: 260 }} />
-      <button className="btn secondary" onClick={() => { try { onImport(k); setK(""); } catch (e) { alert((e as Error).message); } }}>Import</button>
+    <span className="row" style={{ width: "100%" }}>
+      <input type="password" placeholder="0x… admin key" value={k} onChange={(e) => setK(e.target.value)} />
+      <button type="button" className="btn k-outline sm" onClick={() => { try { onImport(k); setK(""); } catch (e) { alert((e as Error).message); } }}>Import</button>
     </span>
   );
 }
 
-function AgentIdentity(p: {
-  agent: Agent; owner: Address; token: string; adminKey: Hex | null; wallet?: Address; busy?: string; run: Run; reload: () => Promise<void>; setNote: Note;
-}) {
+function AgentIdentity(p: { agent: Agent; owner: Address; token: string; adminKey: Hex | null; wallet?: Address; busy?: string; run: Run; reload: () => Promise<void>; setNote: Note }) {
   const { agent, token, adminKey, wallet, run, reload, setNote } = p;
   const [qr, setQr] = useState<{ url: string; expiresAt: string }>();
   const selfOk = agent.status.self.verified;
   const net = agent.selfChain === "celo" ? "mainnet" : "Sepolia";
 
-  // poll Self registration while the QR is shown
   useEffect(() => {
     if (!qr || selfOk) return;
     const t = setInterval(async () => { const s = await api<{ verified: boolean }>(`/brand/agents/${agent.id}/self`, { token }).catch(() => ({ verified: false })); if (s.verified) { setQr(undefined); await reload(); } }, 5000);
@@ -192,64 +233,51 @@ function AgentIdentity(p: {
   }, [qr, selfOk, agent.id, token, reload]);
 
   return (
-    <div data-testid="agent-card">
-      <dl className="kv">
-        <dt>Agent</dt><dd>{agent.name}{agent.seededFrom ? <span className="muted"> · adopted from the {agent.seededFrom}</span> : null}</dd>
-        <dt>Self key</dt><dd className="mono">{short(agent.selfAddress)}</dd>
-        <dt>Session key</dt><dd className="mono">{short(agent.sessionAddress)} <span className="muted">(only the public part leaves the service)</span></dd>
-      </dl>
-
-      <div className="list" style={{ marginTop: 14 }}>
-        <div className="item">
-          <div className="main">
-            <div className="t">Self Agent ID {selfOk ? <span className="chip ok">verified</span> : <span className="chip wait">pending</span>}</div>
-            {selfOk ? (
-              <div className="d" data-testid="self-status">Self agent #{agent.status.self.selfAgentId} on Celo {net}: adult human, OFAC check, linked to {short(p.owner)}</div>
-            ) : (
-              <div className="d">Prove a real adult is behind this agent: scan with the Self app (passport or ID). Celo {net}.</div>
-            )}
-            {qr && !selfOk && (
-              <div className="row" style={{ alignItems: "flex-start", marginTop: 10 }} data-testid="self-qr">
-                <img className="qr" src={qr.url} alt="Self registration QR" />
-                <div className="muted" style={{ maxWidth: 260, fontSize: 13 }}>
-                  <p>Scan this with the Self app. Waiting for the registration on-chain… (valid until {new Date(qr.expiresAt).toLocaleTimeString()})</p>
-                  <p><a href={qr.url} target="_blank" rel="noreferrer">Open the QR in a new tab ↗</a></p>
-                </div>
-              </div>
-            )}
-          </div>
-          {!selfOk && !qr && <button className="btn sm" data-testid="self-register" disabled={!!p.busy} onClick={() => run("self", async () => setQr(await api(`/brand/agents/${agent.id}/self`, { method: "POST", token })))}>Register with Self</button>}
-        </div>
-
-        <div className="item">
-          <div className="main">
-            <div className="t">ERC-8004 identity {agent.erc8004AgentId ? <span className="chip ok">#{agent.erc8004AgentId}</span> : <span className="chip wait">none</span>}</div>
-            {agent.erc8004AgentId ? (
-              <div className="d" data-testid="erc8004-status">
-                #{agent.erc8004AgentId} · owner {short(agent.status.erc8004.owner)}, pays from {agent.status.erc8004.wallet ? <span className="mono">{short(agent.status.erc8004.wallet)}</span> : <span className="chip amber">no agent wallet</span>}
-                {wallet && agent.status.erc8004.wallet && agent.status.erc8004.wallet.toLowerCase() !== wallet.toLowerCase() && <span className="chip amber"> differs from this browser&apos;s Altana wallet</span>}
-              </div>
-            ) : (
-              <div className="d">Your wallet registers the agent&apos;s identity, then sets your Altana wallet as the wallet it pays from (two transactions).{!adminKey && " Create the Altana wallet first."}</div>
-            )}
-          </div>
-          {!agent.erc8004AgentId && (
-            <button className="btn sm" disabled={!adminKey || !!p.busy} onClick={() => run("erc8004", async () => {
-              const selfNet = agent.selfChain === "celo" ? "celo" : "celoSepolia";
-              const uri = toDataUri(registrationRecord({
-                name: agent.name, description: "Faceprint brand agent (managed): buys licensed renders", services: [{ name: "faceprint", endpoint: `${SERVICE_URL}/render` }], x402Support: true, active: true,
-                registrations: agent.status.self.selfAgentId ? [{ agentId: Number(agent.status.self.selfAgentId), agentRegistry: caip10(NETWORKS[selfNet].chainId, NETWORKS[selfNet].self.registry) }] : [],
-              }));
-              const r = await registerIdentity(uri, p.owner);
-              const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
-              const sig = await altana.signAgentWallet(adminKey!, r.agentId, p.owner, deadline);
-              const w = await setAgentWallet(r.agentId, wallet!, deadline, sig);
-              await api(`/brand/agents/${agent.id}/erc8004`, { method: "POST", token, body: JSON.stringify({ agentId: r.agentId.toString() }) });
-              setNote({ text: `ERC-8004 agent #${r.agentId} registered; agent wallet set to your Altana wallet.`, tx: w.hash });
-              await reload();
-            })}>Register identity</button>
+    <div className="stack" style={{ gap: 10 }} data-testid="agent-card">
+      <p className="small">{agent.name}{agent.seededFrom ? <span className="muted"> · adopted from the {agent.seededFrom}</span> : null}</p>
+      <div className="li" style={{ padding: 10 }}>
+        <span className="main">
+          <span className="t">Self Agent ID {selfOk ? <span className="status ok">verified</span> : <span className="status wait">pending</span>}</span>
+          {selfOk
+            ? <span className="d small" data-testid="self-status">Self agent #{agent.status.self.selfAgentId} on Celo {net}: adult human, OFAC check, linked to {short(p.owner)}</span>
+            : <span className="d small">Prove a real adult is behind this agent: scan with the Self app (passport or ID).</span>}
+          {qr && !selfOk && (
+            <span data-testid="self-qr" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+              <img className="qr" src={qr.url} alt="Self registration QR" />
+              <span className="tiny muted">Waiting for the registration on-chain… valid until {new Date(qr.expiresAt).toLocaleTimeString()}. <a href={qr.url} target="_blank" rel="noreferrer">Open ↗</a></span>
+            </span>
           )}
-        </div>
+        </span>
+        {!selfOk && !qr && <button type="button" className="btn k-ink sm" data-testid="self-register" disabled={!!p.busy} onClick={() => run("self", async () => setQr(await api(`/brand/agents/${agent.id}/self`, { method: "POST", token })))}>Register</button>}
+      </div>
+      <div className="li" style={{ padding: 10 }}>
+        <span className="main">
+          <span className="t">ERC-8004 {agent.erc8004AgentId ? <span className="status ok">#{agent.erc8004AgentId}</span> : <span className="status">none</span>}</span>
+          {agent.erc8004AgentId ? (
+            <span className="d small" data-testid="erc8004-status">
+              #{agent.erc8004AgentId} · owner {short(agent.status.erc8004.owner)}, pays from {agent.status.erc8004.wallet ? <span className="mono">{short(agent.status.erc8004.wallet)}</span> : "no agent wallet"}
+              {wallet && agent.status.erc8004.wallet && agent.status.erc8004.wallet.toLowerCase() !== wallet.toLowerCase() && " (differs from this browser's Altana wallet)"}
+            </span>
+          ) : (
+            <span className="d small">Your wallet registers the identity, then sets the Altana wallet it pays from (two transactions).{!adminKey && " Create the Altana wallet first."}</span>
+          )}
+        </span>
+        {!agent.erc8004AgentId && (
+          <button type="button" className="btn k-ink sm" disabled={!adminKey || !!p.busy} onClick={() => run("erc8004", async () => {
+            const selfNet = agent.selfChain === "celo" ? "celo" : "celoSepolia";
+            const uri = toDataUri(registrationRecord({
+              name: agent.name, description: "Faceprint brand agent (managed): buys licensed renders", services: [{ name: "faceprint", endpoint: `${SERVICE_URL}/render` }], x402Support: true, active: true,
+              registrations: agent.status.self.selfAgentId ? [{ agentId: Number(agent.status.self.selfAgentId), agentRegistry: caip10(NETWORKS[selfNet].chainId, NETWORKS[selfNet].self.registry) }] : [],
+            }));
+            const r = await registerIdentity(uri, p.owner);
+            const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
+            const sig = await altana.signAgentWallet(adminKey!, r.agentId, p.owner, deadline);
+            const w = await setAgentWallet(r.agentId, wallet!, deadline, sig);
+            await api(`/brand/agents/${agent.id}/erc8004`, { method: "POST", token, body: JSON.stringify({ agentId: r.agentId.toString() }) });
+            setNote({ text: `ERC-8004 agent #${r.agentId} registered; agent wallet set to your Altana wallet.`, tx: w.hash });
+            await reload();
+          })}>Register</button>
+        )}
       </div>
     </div>
   );
@@ -265,115 +293,101 @@ function SessionCard(p: { agent: Agent; token: string; adminKey: Hex | null; bus
   const live = agent.session && agent.status.sessionLive;
 
   return (
-    <div className={live ? "card dark" : "panel-lime"}>
-      <div className="eyebrow">Step 3</div>
-      <h2>Spending session</h2>
+    <>
       {live ? (
-        <div data-testid="session-live">
-          <p className="sub">
-            <span className="chip lime">● live</span> from <span className="mono">{short(agent.session!.walletAddress)}</span>, cap {fmtToken(agent.session!.capAtomic)}/day, until {new Date(agent.session!.expiry * 1000).toLocaleString()}.
+        <div className="stack" style={{ gap: 10 }} data-testid="session-live">
+          <p className="small">
+            From <span className="mono">{short(agent.session!.walletAddress)}</span>, cap {fmtToken(agent.session!.capAtomic)}/day, until {new Date(agent.session!.expiry * 1000).toLocaleString()}.
             Allowlist: {NET.token.symbol}.approve + FaceprintRegistry.pay.
           </p>
-          <p data-testid="budget">Budget used today: <strong>{budget ? `${fmtToken(budget.spent)} of ${fmtToken(budget.limit)}` : "unknown"}</strong></p>
-          <div className="row">
-            <button className="btn danger" data-testid="revoke-session" disabled={!adminKey || !!p.busy} onClick={() => run("revoke", async () => {
+          <div className="rule" data-testid="budget"><span>Budget used today</span><b>{budget ? `${fmtToken(budget.spent)} of ${fmtToken(budget.limit)}` : "unknown"}</b></div>
+          <span className="row">
+            <button type="button" className="btn k-danger sm" data-testid="revoke-session" disabled={!adminKey || !!p.busy} onClick={() => run("revoke", async () => {
               const tx = await altana.revoke(adminKey!, agent.sessionPublicKey);
               await api(`/brand/agents/${agent.id}/session${tx ? `?tx=${tx}` : ""}`, { method: "DELETE", token });
               setNote({ text: "Session revoked: the agent can no longer spend.", tx });
               await reload();
             })}>{p.busy === "revoke" ? "Revoking…" : "Revoke session"}</button>
-            <button className="btn ghost-dark" data-testid="quote-revoke" disabled={!adminKey} onClick={() => run("q", async () => setQuote(`Revoke costs about ${Number(formatEther(await altana.quoteRevoke(adminKey!, agent.sessionPublicKey))).toFixed(3)} CELO from the Altana wallet`))}>Quote revoke</button>
-            {!adminKey && <span className="muted">Revoking needs this wallet&apos;s admin key in this browser.</span>}
-          </div>
+            <button type="button" className="k-quiet" data-testid="quote-revoke" disabled={!adminKey} onClick={() => run("q", async () => setQuote(`Revoke costs about ${Number(formatEther(await altana.quoteRevoke(adminKey!, agent.sessionPublicKey))).toFixed(3)} CELO from the Altana wallet`))}>Quote revoke</button>
+          </span>
+          {!adminKey && <p className="tiny muted">Revoking needs this wallet&apos;s admin key in this browser.</p>}
         </div>
       ) : (
-        <>
-          <p className="sub">Let the agent spend from your Altana wallet: only {NET.token.symbol}.approve + FaceprintRegistry.pay, up to a daily cap, until expiry.</p>
-          <div className="inner">
-            <div className="grid">
-              <label>Daily cap ({NET.token.symbol})<input data-testid="session-cap" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
-              <label>Expires in (hours)<input type="number" min={1} max={720} value={hours} onChange={(e) => setHours(Number(e.target.value))} /></label>
-            </div>
-            <div className="row" style={{ marginTop: 14 }}>
-              <button className="btn secondary" data-testid="quote-grant" disabled={!adminKey} onClick={() => run("q", async () => setQuote(`Grant costs about ${Number(formatEther(await altana.quoteGrant(grantInput()))).toFixed(3)} CELO from the Altana wallet`))}>Quote</button>
-              <button className="btn" data-testid="grant-session" disabled={!adminKey || !!p.busy} onClick={() => run("grant", async () => {
-                const g = await altana.grant(grantInput());
-                await api(`/brand/agents/${agent.id}/session`, { method: "POST", token, body: JSON.stringify({ ...g.stored, capAtomic: parseUnits(cap, NET.token.decimals).toString(), grantTx: g.grantTx }) });
-                setNote({ text: "Session granted.", tx: g.grantTx });
-                await reload();
-              })}>{p.busy === "grant" ? "Granting…" : "Grant session"}</button>
-              {!adminKey && <span className="muted">Create the Altana wallet first.</span>}
-            </div>
+        <div className="stack" style={{ gap: 10 }}>
+          <p className="small muted">Let the agent spend from your Altana wallet: only {NET.token.symbol}.approve + FaceprintRegistry.pay, up to a daily cap, until expiry.</p>
+          <div className="fgrid two">
+            <label className="f">Daily cap ({NET.token.symbol})<input data-testid="session-cap" value={cap} onChange={(e) => setCap(e.target.value)} /></label>
+            <label className="f">Hours<input type="number" min={1} max={720} value={hours} onChange={(e) => setHours(Number(e.target.value))} /></label>
           </div>
-        </>
+          <span className="row">
+            <button type="button" className="btn k-ink sm" data-testid="grant-session" disabled={!adminKey || !!p.busy} onClick={() => run("grant", async () => {
+              const g = await altana.grant(grantInput());
+              await api(`/brand/agents/${agent.id}/session`, { method: "POST", token, body: JSON.stringify({ ...g.stored, capAtomic: parseUnits(cap, NET.token.decimals).toString(), grantTx: g.grantTx }) });
+              setNote({ text: "Session granted.", tx: g.grantTx });
+              await reload();
+            })}>{p.busy === "grant" ? "Granting…" : "Grant session"}</button>
+            <button type="button" className="k-quiet" data-testid="quote-grant" disabled={!adminKey} onClick={() => run("q", async () => setQuote(`Grant costs about ${Number(formatEther(await altana.quoteGrant(grantInput()))).toFixed(3)} CELO from the Altana wallet`))}>Quote</button>
+          </span>
+        </div>
       )}
-      {quote && <p className="muted" data-testid="quote" style={{ marginTop: 12 }}>{quote}</p>}
-    </div>
+      {quote && <p className="tiny muted" data-testid="quote">{quote}</p>}
+    </>
   );
 }
 
-function RenderPanel({ agent, token, onDone }: { agent: Agent; token: string; onDone: () => void }) {
+function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: { licenceId: string; format: string; prompt: string }) => void }) {
   const [licence, setLicence] = useState("");
   const [format, setFormat] = useState("9:16");
   const [prompt, setPrompt] = useState("Vertical social ad for a neighbourhood cafe: the model holds a fresh flat white at the counter, morning light, warm tones, space for a headline at the top");
-  const [steps, setSteps] = useState<Step[]>([]);
-  const [result, setResult] = useState<any>();
-  const [busy, setBusy] = useState(false);
+  return (
+    <section id="brief" className="limepanel" aria-label="Brief your agent">
+      <div>
+        <h2>Brief your agent</h2>
+        <p className="lead">Your agent signs with its Self ID, gets a 402, pays from your Altana wallet inside the session, and receives the ad with an on-chain receipt.</p>
+      </div>
+      <label className="f">Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Morning coffee campaign for a neighbourhood café" /></label>
+      <div className="fgrid two" style={{ maxWidth: 520 }}>
+        <label className="f">Licence #<input data-testid="render-licence" value={licence} onChange={(e) => setLicence(e.target.value)} placeholder="e.g. 4" /></label>
+        <label className="f">Format<select value={format} onChange={(e) => setFormat(e.target.value)}><option>9:16</option><option>1:1</option><option>16:9</option></select></label>
+      </div>
+      <span className="row" style={{ gap: 12 }}>
+        <button type="button" className="btn k-ink lg" data-testid="request-render" disabled={busy || !licence} onClick={() => onRun({ licenceId: licence, format, prompt })}>{busy ? "Your agent is working…" : "Request render"}</button>
+        <span className="small" style={{ color: "rgba(18,19,22,.7)" }}>Paid only inside your session&apos;s daily cap; refused if the brief breaks the creator&apos;s terms.</span>
+      </span>
+    </section>
+  );
+}
 
-  const go = async () => {
-    setBusy(true); setSteps([]); setResult(undefined);
-    try {
-      await sse(`/brand/agents/${agent.id}/render`, { licenceId: licence, format, prompt }, token, (ev, d) => {
-        if (ev === "step") setSteps((s) => [...s, d]);
-        if (ev === "done") setResult(d);
-      });
-    } catch (e) { setResult({ status: 0, body: { error: (e as Error).message } }); }
-    setBusy(false);
-    onDone();
-  };
+function Activity({ steps, result, busy }: { steps: Step[]; result?: RenderResult; busy: boolean }) {
   const rc = result?.body?.receipt;
   const img = result?.body?.image;
   const started = steps.length > 0 || !!result;
-
   return (
-    <>
-      <div className="panel-lime">
-        <h2>Brief your agent</h2>
-        <p className="sub">Your agent signs with its Self ID, gets a 402, pays from your Altana wallet inside the session, and receives the ad with an on-chain receipt.</p>
-        <div className="inner">
-          <div className="grid">
-            <label>Licence #<input data-testid="render-licence" value={licence} onChange={(e) => setLicence(e.target.value)} placeholder="e.g. 4" /></label>
-            <label>Format<select value={format} onChange={(e) => setFormat(e.target.value)}><option>9:16</option><option>1:1</option><option>16:9</option></select></label>
-          </div>
-          <label style={{ marginTop: 14 }}>Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} /></label>
-          <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn" data-testid="request-render" disabled={busy || !licence} onClick={go}>{busy ? "Working…" : "Request render"}</button>
-          </div>
-        </div>
-      </div>
-
-      {started && (
-        <div className="card dark">
-          <div className="eyebrow">Agent activity</div>
-          <h2>{busy ? "Your agent is working…" : result?.status === 200 ? "Render delivered" : "Render stopped"}</h2>
+    <section className="inkpanel" aria-label="Agent activity">
+      <h2>Agent activity</h2>
+      {!started ? (
+        <p className="small muted">The agent&apos;s steps show here live: Self check → 402 quote → pay from your Altana wallet → render → receipt on-chain, or refused with the reason.</p>
+      ) : (
+        <>
+          <span className="small muted">{busy ? "Working…" : result?.status === 200 ? "Render delivered" : "Render stopped"}</span>
           <Steps steps={steps} />
-          {result && result.status !== 200 && <p className="err" data-testid="render-error">{result.body?.reason ?? result.body?.statement ?? result.body?.error ?? `status ${result.status}`}</p>}
-          {rc && (
-            <div className="row" style={{ alignItems: "flex-start", gap: 20, marginTop: 16 }} data-testid="render-result">
-              {img && <img className="render" src={`data:${img.mime};base64,${img.base64}`} alt="render (synthetic)" />}
-              <dl className="kv">
-                <dt>Label</dt><dd><span className="chip lime" data-testid="render-label">{rc.label}</span></dd>
-                <dt>Amount</dt><dd>{fmtToken(rc.amount)}</dd>
-                <dt>Renderer</dt><dd>{rc.renderer}{rc.renderCostUsd ? ` · $${rc.renderCostUsd}` : ""}</dd>
-                <dt>Pay tx</dt><dd className="mono">{result.payTx ? <a href={txUrl(result.payTx)} target="_blank" rel="noreferrer">{short(result.payTx)}</a> : "—"}</dd>
-                <dt>Settle tx</dt><dd className="mono"><a href={txUrl(rc.txHash)} target="_blank" rel="noreferrer">{short(rc.txHash)}</a></dd>
-                <dt>renderHash</dt><dd className="mono"><a href={`/verify?q=${rc.renderHash}`}>{short(rc.renderHash)}</a></dd>
-              </dl>
-            </div>
-          )}
+        </>
+      )}
+      {result && result.status !== 200 && <div className="errbox" data-testid="render-error">{result.body?.reason ?? result.body?.statement ?? result.body?.error ?? `status ${result.status}`}</div>}
+      {rc && (
+        <div className="stack" style={{ gap: 12 }} data-testid="render-result">
+          {img && <img className="render" src={`data:${img.mime};base64,${img.base64}`} alt="render (synthetic)" />}
+          <dl className="kv">
+            <dt>Label</dt><dd><span className="status lime" data-testid="render-label">{rc.label}</span></dd>
+            <dt>Amount</dt><dd>{fmtToken(rc.amount)}</dd>
+            <dt>Renderer</dt><dd>{rc.renderer}{rc.renderCostUsd ? ` · $${rc.renderCostUsd}` : ""}</dd>
+            <dt>Pay tx</dt><dd className="mono">{result!.payTx ? <a href={txUrl(result!.payTx)} target="_blank" rel="noreferrer">{short(result!.payTx)}</a> : "—"}</dd>
+            <dt>Settle tx</dt><dd className="mono"><a href={txUrl(rc.txHash)} target="_blank" rel="noreferrer">{short(rc.txHash)}</a></dd>
+            <dt>renderHash</dt><dd className="mono"><a href={`/verify?q=${rc.renderHash}`}>{short(rc.renderHash)}</a></dd>
+          </dl>
         </div>
       )}
-    </>
+    </section>
   );
 }
 
@@ -382,21 +396,23 @@ export function AnonBot() {
   const [r, setR] = useState<any>();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="card dark">
-      <div className="eyebrow">Try it</div>
+    <section className="surface lg" aria-label="Try as an anonymous bot">
+      <span className="eyebrow">Try it</span>
       <h2>Ask as an anonymous bot</h2>
-      <p className="sub">A scraper with no Self Agent ID asks for a render of licence #4. It is refused before any price is quoted.</p>
-      <button className="btn lime" data-testid="anon" disabled={busy} onClick={async () => {
-        setBusy(true);
-        setR(await api("/anon/render", { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe ad" }) }).catch((e) => ({ error: (e as Error).message })));
-        setBusy(false);
-      }}>{busy ? "Trying…" : "Try as anonymous bot"}</button>
+      <p className="small muted">A scraper with no Self Agent ID asks for a render of licence #4. It is refused before any price is quoted.</p>
+      <span className="row">
+        <button type="button" className="btn k-ink" data-testid="anon" disabled={busy} onClick={async () => {
+          setBusy(true);
+          setR(await api("/anon/render", { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe ad" }) }).catch((e) => ({ error: (e as Error).message })));
+          setBusy(false);
+        }}>{busy ? "Trying…" : "Try as anonymous bot"}</button>
+      </span>
       {r && (
-        <div data-testid="anon-result" style={{ marginTop: 14 }}>
+        <div className="stack" style={{ gap: 10 }} data-testid="anon-result">
           <Steps steps={r.steps ?? []} only={["self", "quote"]} />
-          <p><span className="chip bad">refused {r.status}</span> {r.body?.error}: {r.body?.reason} · <strong>{r.paymentRequiredIssued ? "a 402 was issued" : "no 402 issued, nothing to pay"}</strong></p>
+          <p className="small"><span className="status bad">refused {r.status}</span> {r.body?.error}: {r.body?.reason} · <strong>{r.paymentRequiredIssued ? "a 402 was issued" : "no 402 issued, nothing to pay"}</strong></p>
         </div>
       )}
-    </div>
+    </section>
   );
 }
