@@ -1,0 +1,55 @@
+{
+  "chainId": 11142220,
+  "registry": {
+    "address": "0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+    "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+    "service": "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f",
+    "token": {
+      "address": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+      "symbol": "USDC",
+      "decimals": 6,
+      "eip712": {
+        "name": "USDC",
+        "version": "2"
+      }
+    },
+    "deployTx": "0xa7cf64d732a54ce727da7c0ca77882eababb4d6ef1786ec9d540192b16c52cef",
+    "block": "43174447",
+    "setupTxs": {
+      "setTokenAllowed": "0x8e44c52a9328f979dccc2f2740cf132618dccb0946fbdac05b3fd288b137a1d2",
+      "setService": "0xe05b476d7885aa67bd727bd662ed0e536b97d621507ee9c9513a3835807b11ee"
+    },
+    "attributionVerified": true,
+    "sourceVerified": {
+      "sourcify": "exact_match",
+      "sourcifyUrl": "https://repo.sourcify.dev/11142220/0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+      "blockscout": "submitted (standard-input, constructor args include ERC-8021 suffix); rate-limited at check time"
+    }
+  },
+  "agents": {
+    "faceprint-service": {
+      "owner": "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f",
+      "erc8004Registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+      "erc8004AgentId": "1230",
+      "registerTx": "0xa5aa8624000eb2585296f0ffc10b4386f056e1b57b6d29f2be72320fe30e300a",
+      "self": true,
+      "tagVerified": true
+    },
+    "cafe-agent": {
+      "owner": "0x6D9e963A42c719D42794fd07edb7196992277fC3",
+      "erc8004Registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+      "erc8004AgentId": "1231",
+      "registerTx": "0xd317f185012c3da008842d5b951d1c3065db280ccaf00ce894d065dac6304ba5",
+      "self": true,
+      "tagVerified": true
+    },
+    "anon-bot": {
+      "owner": "0x5EB7f15720C93D94F55E54dd4841e88c8F1A82Fc",
+      "erc8004Registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+      "erc8004AgentId": "1232",
+      "registerTx": "0xe7adf9c160056fb2c4cd6b89e5cda9e44eb0993eb11bab7251fccff3638b3c0e",
+      "self": false,
+      "tagVerified": true
+    }
+  }
+}
