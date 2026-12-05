@@ -150,6 +150,14 @@ there, so this goes after the mainnet run.
    right (0.239 and 0.478). The amounts should include the root-key registration
    the reason mentions.
 
+8. **7702 authorization with `chainId: 0`.** The first action's authorization
+   ([`0xb6bc54a5`](https://celo-sepolia.blockscout.com/tx/0xb6bc54a579f6d5aa31a7dcfa1b5660c40531862ca179f582662db946067b4ac7))
+   has `chainId 0x0`, so it is valid on any chain where the EOA's nonce matches,
+   and `provisionAlso` sets the wallet up on Ethereum for Celo. Fine for a
+   dedicated wallet; risky if a user brings a personal EOA. Document it, or sign
+   per chain. (This is why Faceprint uses a dedicated Altana wallet per account:
+   [ACCOUNTS.md](ACCOUNTS.md).)
+
 ## Run history
 
 The first run (same day) used `licenceCount` read straight after

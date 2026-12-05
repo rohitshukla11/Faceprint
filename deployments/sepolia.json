@@ -43,7 +43,9 @@
       "self": true,
       "tagVerified": true,
       "previousOwner": "0x6D9e963A42c719D42794fd07edb7196992277fC3",
-      "adoptTx": "0x054d5f0bea8fa6d08837f9c4fe201157d19a1b1af08fb737c0aee4a4955f38c5"
+      "adoptTx": "0x054d5f0bea8fa6d08837f9c4fe201157d19a1b1af08fb737c0aee4a4955f38c5",
+      "agentWallet": "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC",
+      "setWalletTx": "0x5892488fe460abc2a0430c7012155c88ffc890924f7ef55eca14cac838ffdd3c"
     },
     "anon-bot": {
       "owner": "0x5EB7f15720C93D94F55E54dd4841e88c8F1A82Fc",

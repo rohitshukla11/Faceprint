@@ -5,8 +5,8 @@ both of these, and the same login shows both:
 
 - **Creator**: register licences on their own face (price, cap, formats,
   do-not list, expiry) and revoke them.
-- **Brand**: own a brand agent (its ERC-8004 identity) and the Altana wallet the
-  agent spends from, and grant the agent its keys.
+- **Brand**: own a brand agent (its ERC-8004 identity) and a separate Altana
+  wallet the agent spends from, and grant the agent its keys.
 
 There are no separate creator or brand account types, and Faceprint never makes
 extra wallets for a user.
@@ -16,6 +16,7 @@ extra wallets for a user.
 | Kind | Keys | Held by |
 |---|---|---|
 | User account | the user's own wallet | the user, on their own machine |
+| The account's Altana wallet | its admin key (wallet address = that EOA, EIP-7702) | the user, next to their account key |
 | Brand agent's own keys | Self Agent ID key (linked to the account's human); Altana session key (cap, allowlist, expiry, revocable) | the agent; granted by the user's account |
 | Platform | deployer / registry owner; `faceprint-service` (render service + ERC-8004 owner); `anon-bot` (unverified demo agent) | Faceprint |
 
@@ -43,8 +44,10 @@ never hidden or merged with brand-paid ones.
 ## Sepolia demo
 
 One wallet, `0x68343Aa0…10f2`, is the account: it holds licence #1 on registry
-v2 and owns `cafe-agent` (ERC-8004 #1231, moved there from a retired key). It is
-also the Self human for both Self registrations. On Sepolia the same key happens
+v2 and owns `cafe-agent` (ERC-8004 #1231, moved there from a retired key), whose
+`agentWallet` is the account's Altana wallet `0xe17446C4…eecC`
+([`0x5892488f`](https://celo-sepolia.blockscout.com/tx/0x5892488fe460abc2a0430c7012155c88ffc890924f7ef55eca14cac838ffdd3c),
+signed by that wallet). It is also the Self human for both Self registrations. On Sepolia the same key happens
 to be the platform deployer too; on mainnet the deployer is a separate key.
 
 Retired (extra user wallets from before this model, swept to the account):
@@ -58,20 +61,17 @@ owner acting as brand, and a creator acting as creator. Each signs with their
 own wallet on their own machine; Faceprint's mainnet key file holds platform
 keys only.
 
-## Open question: which address is the Altana wallet
+## Decision: the Altana wallet is separate, owned by the account
 
-An Altana wallet's address is the EOA of its admin key (EIP-7702). Two ways to
-make the account own it:
+An Altana wallet's address is the EOA of its admin key (EIP-7702). We use a
+dedicated Altana wallet, not the account's own EOA. The account owns the brand
+agent, and the agent's ERC-8004 `agentWallet` is set to the Altana wallet with
+that wallet's own signature (`agents:register -- --set-wallet`): an on-chain
+link from account to agent to wallet. The admin key stays with the user.
 
-1. **The account's own EOA is the Altana wallet.** Simplest: one address does
-   everything. But Altana signs the 7702 authorization with `chainId: 0`
-   (seen on-chain in [`0xb6bc54a5`](https://celo-sepolia.blockscout.com/tx/0xb6bc54a579f6d5aa31a7dcfa1b5660c40531862ca179f582662db946067b4ac7)),
-   so the signed delegation is valid on any chain where that EOA's nonce matches,
-   and the SDK also sets the wallet up on Ethereum for Celo (`provisionAlso`).
-   For a personal wallet that holds other assets, that is a real exposure.
-2. **A separate Altana wallet owned by the account.** The account owns the
-   brand agent, and the agent's ERC-8004 `agentWallet` is set to the Altana
-   wallet with that wallet's signature: an on-chain link from account to wallet.
-   The Altana admin key stays with the user, next to their account key.
-
-The scripts support both (`ALTANA_WALLET_KEY_VAR`). Waiting on a decision.
+Why not the account's own EOA: Altana signs the 7702 authorization with `chainId: 0`
+(seen on-chain in [`0xb6bc54a5`](https://celo-sepolia.blockscout.com/tx/0xb6bc54a579f6d5aa31a7dcfa1b5660c40531862ca179f582662db946067b4ac7)),
+so the signed delegation is valid on any chain where that EOA's nonce matches,
+and the SDK also sets the wallet up on Ethereum for Celo (`provisionAlso`). For
+a personal wallet that holds other assets, that is a real exposure. (Also a note
+for the Altana review.)
