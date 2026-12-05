@@ -1,0 +1,10 @@
+packages:
+  - packages/*
+  - contracts
+  - service
+  - agent
+  - web
+allowBuilds:
+  esbuild: false
+minimumReleaseAgeExclude:
+  - viem@2.58.10

@@ -1,0 +1,25 @@
+# secrets — never commit
+.env*
+!.env.example
+*.key
+*.pem
+.self/
+keystore/
+
+# deps / builds
+node_modules/
+dist/
+.next/
+out/
+*.tsbuildinfo
+coverage/
+
+# foundry
+cache/
+broadcast/
+contracts/out/
+
+# os / editor
+.DS_Store
+.vscode/
+.idea/
