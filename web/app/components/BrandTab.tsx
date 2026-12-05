@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { formatEther, formatUnits, parseEther, parseUnits, type Address, type Hex } from "viem";
-import { registrationRecord, toDataUri } from "@faceprint/chain/erc8004";
+import { caip10, registrationRecord, toDataUri } from "@faceprint/chain/erc8004";
+import { NETWORKS } from "@faceprint/chain/networks";
 import { api, sse } from "../lib/api";
 import { NET, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../lib/config";
 import * as altana from "../lib/altana";
@@ -198,9 +199,10 @@ function AgentCard(p: {
         <div>
           <p className="sub">Your wallet registers the agent's identity, then sets your Altana wallet as the wallet it pays from (two transactions).</p>
           <button className="btn" disabled={!adminKey || !!p.busy} onClick={() => run("erc8004", async () => {
+            const selfNet = agent.selfChain === "celo" ? "celo" : "celoSepolia";
             const uri = toDataUri(registrationRecord({
               name: agent.name, description: "Faceprint brand agent (managed): buys licensed renders", services: [{ name: "faceprint", endpoint: `${SERVICE_URL}/render` }], x402Support: true, active: true,
-              registrations: agent.status.self.selfAgentId ? [{ agentId: Number(agent.status.self.selfAgentId), agentRegistry: `eip155:${agent.selfChain === "celo" ? 42220 : 11142220}:${agent.selfChain === "celo" ? "0xaC3DF9ABf80d0F5c020C06B04Cced27763355944" : "0x043DaCac8b0771DD5b444bCC88f2f8BBDBEdd379"}` }] : [],
+              registrations: agent.status.self.selfAgentId ? [{ agentId: Number(agent.status.self.selfAgentId), agentRegistry: caip10(NETWORKS[selfNet].chainId, NETWORKS[selfNet].self.registry) }] : [],
             }));
             const r = await registerIdentity(uri, p.owner);
             const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
