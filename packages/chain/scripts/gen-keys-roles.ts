@@ -11,6 +11,8 @@ export const KEY_ROLES = {
   CAFE_SESSION_KEY: "agent's Altana session key (scoped, revocable)",
   CAFE_SESSION_KEY_B: "agent's Altana session key B (register: false variant)",
   CAFE_SESSION_KEY_A2: "agent's Altana session key A2 (a revoked key stays in the KeyStore)",
+  // Sepolia-only test people (never generated on mainnet)
+  CREATOR_TEST_PRIVATE_KEY: "Sepolia test: a second person (creator-test) who licenses a synthetic face",
   CAFE_AGENT_SESSION_KEY: "the brand agent's live Altana session key (grant:session; escrow pays)",
 } as const;
 

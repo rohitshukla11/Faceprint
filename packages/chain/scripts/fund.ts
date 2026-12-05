@@ -3,13 +3,13 @@
  * Celo Sepolia only. Tops each role up to its target; never sends more.
  *
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain fund            # plan
- *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain fund -- --send
+ *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain fund -- --send [--only=creator-test,cafe Self]
  */
 import { erc20Abi, formatEther, formatUnits, parseEther, type Address } from "viem";
 import { publicClientFor, walletFromEnv } from "../src/chains.js";
 import { NETWORKS } from "../src/networks.js";
 import { getAttributionCode, sendTagged, writeTagged } from "../src/tagged.js";
-import { addressOf, confirmTagged, loadEnv } from "./lib.js";
+import { addressOf, confirmTagged, loadEnv, readDeployments } from "./lib.js";
 
 const name = loadEnv();
 if (name !== "celoSepolia") throw new Error("fund.ts is for Celo Sepolia test funds only");
@@ -23,15 +23,20 @@ const from = walletFromEnv("DEPLOYER_PRIVATE_KEY", name);
 // The user's account (creator + brand) is the funding source on Sepolia (same key as the
 // deployer), so it is not a target. Retired extra user wallets are swept, not funded.
 // CELO targets: register (~0.04) + link (~0.05) + settles; Altana wallet: root + session KeyStore keys (~0.48 incl. margin) + relay fees (~0.6 CELO per grant on Sepolia).
-const TARGETS: { role: string; keyVar: string; celo: string; usdc?: bigint }[] = [
+const TARGETS: { role: string; keyVar?: string; address?: () => Address; celo: string; usdc?: bigint }[] = [
   { role: "faceprint-service", keyVar: "SERVICE_PRIVATE_KEY", celo: "0.25" },
   { role: "anon-bot", keyVar: "ANON_BOT_PRIVATE_KEY", celo: "0.08" },
   { role: "cafe Altana wallet", keyVar: "CAFE_ALTANA_ADMIN_KEY", celo: "3", usdc: 1_000_000n /* 1 USDC: a USDC-paid relay fee is ~0.6 USDC on Sepolia */ },
+  // a second person: registers and revokes licences only, so gas only
+  { role: "creator-test", keyVar: "CREATOR_TEST_PRIVATE_KEY", celo: "0.06" },
+  // the cafe agent's Self key as a plain x402 "exact" payer: EIP-3009 signatures, the facilitator pays gas
+  { role: "cafe Self key (exact payer)", address: () => readDeployments(name).agents["cafe-agent"].selfAgentKey as Address, celo: "0", usdc: 100_000n },
 ];
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 
 const plan: { role: string; to: Address; celo: bigint; usdc: bigint }[] = [];
-for (const t of TARGETS) {
-  const to = addressOf(t.keyVar);
+for (const t of TARGETS.filter((t) => !only || only.some((o) => t.role.startsWith(o)))) {
+  const to = t.address ? t.address() : addressOf(t.keyVar!);
   const [celoBal, usdcBal] = await Promise.all([
     pub.getBalance({ address: to }),
     pub.readContract({ address: token.address, abi: erc20Abi, functionName: "balanceOf", args: [to] }),
@@ -48,9 +53,9 @@ const needCelo = plan.reduce((s, p) => s + p.celo, 0n);
 const needUsdc = plan.reduce((s, p) => s + p.usdc, 0n);
 for (const p of plan) console.log(`${p.role.padEnd(20)} ${p.to}  +${formatEther(p.celo)} CELO  +${formatUnits(p.usdc, 6)} ${token.symbol}`);
 console.log(`deployer ${from.account.address} has ${formatEther(fromCelo)} CELO, ${formatUnits(fromUsdc, 6)} ${token.symbol}; ` +
-  `distributing ${formatEther(needCelo)} CELO + ${formatUnits(needUsdc, 6)} ${token.symbol} (keep ~0.2 CELO for the deploy)`);
+  `distributing ${formatEther(needCelo)} CELO + ${formatUnits(needUsdc, 6)} ${token.symbol} (keeps ~0.05 CELO)`);
 if (!send) { console.log("Plan only. Re-run with --send."); process.exit(0); }
-if (fromCelo < needCelo + parseEther("0.2")) throw new Error("deployer underfunded");
+if (fromCelo < needCelo + parseEther("0.05")) throw new Error("deployer underfunded"); // keep a little for the account's own txs
 const sendUsdc = fromUsdc >= needUsdc;
 if (!sendUsdc) console.log(`WARNING: deployer has too little ${token.symbol}; sending CELO only. Re-run after topping up.`);
 

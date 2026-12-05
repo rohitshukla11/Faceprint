@@ -6,6 +6,7 @@
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain licence -- register --price=20000 --cap=10 --formats=7 --days=7   # dry run
  *   … licence -- register … --send
  *   … licence -- revoke --id=1 [--send]
+ *   --as=creator-test   act as the Sepolia second person instead of the user's account
  * Do-not list: --dnl-categories=politics,alcohol,gambling,minors (default) and
  * --dnl-keywords="energy drink,rival brand"; stored on-chain as a data: URI with
  * its keccak256, which the render service checks before matching prompts.
@@ -30,7 +31,12 @@ const send = process.argv.includes("--send");
 const cmd = process.argv.find((a) => a === "register" || a === "revoke");
 if (!cmd) throw new Error("usage: licence -- register|revoke [...] [--send]");
 
-const user = addressOf("USER_PRIVATE_KEY");
+// --as=creator-test: the Sepolia second person (two-person flow); default the user's account
+const as = arg("as", "user")!;
+if (as !== "user" && as !== "creator-test") throw new Error("--as=user|creator-test");
+if (as === "creator-test" && name !== "celoSepolia") throw new Error("creator-test is a Sepolia-only test wallet");
+const keyVar = as === "creator-test" ? "CREATOR_TEST_PRIVATE_KEY" : "USER_PRIVATE_KEY";
+const user = addressOf(keyVar);
 const fees = await pub.estimateFeesPerGas();
 
 if (cmd === "register") {
@@ -48,19 +54,19 @@ if (cmd === "register") {
   console.log(JSON.stringify({ cmd, creator: user, registry, token: `${net.token.symbol} ${net.token.address}`, priceAtomic: price.toString(), cap, formats, expiry: expiry.toString(), doNotList: dnl.json, doNotListHash: dnl.hash,
     celoAtMaxFee: formatEther(gas * fees.maxFeePerGas!) }));
   if (!send) { console.log("Dry run. Re-run with --send."); process.exit(0); }
-  const hash = await writeTagged(walletFromEnv("USER_PRIVATE_KEY", name), { address: registry, abi: faceprintRegistryAbi, functionName: "registerLicence", args });
+  const hash = await writeTagged(walletFromEnv(keyVar, name), { address: registry, abi: faceprintRegistryAbi, functionName: "registerLicence", args });
   const { receipt } = await confirmTagged(name, hash);
   const [log] = parseEventLogs({ abi: faceprintRegistryAbi, eventName: "LicenceRegistered", logs: receipt.logs });
   if (!log) throw new Error(`no LicenceRegistered event in ${hash}`);
   const id = log.args.licenceId;
   console.log(`licence #${id} by ${user}  ${txUrl(name, hash)}`);
-  d.licences = [...(d.licences ?? []), { id, registry, creator: user, priceAtomic: price, cap, formats, expiry, tx: hash, synthetic: true }];
+  d.licences = [...(d.licences ?? []), { id, registry, creator: user, as, priceAtomic: price, cap, formats, expiry, tx: hash, synthetic: true }];
   writeDeployments(name, d);
 } else {
   const id = BigInt(arg("id") ?? (() => { throw new Error("--id required"); })());
   console.log(JSON.stringify({ cmd, id: id.toString(), creator: user, registry }));
   if (!send) { console.log("Dry run. Re-run with --send."); process.exit(0); }
-  const hash = await writeTagged(walletFromEnv("USER_PRIVATE_KEY", name), { address: registry, abi: faceprintRegistryAbi, functionName: "revoke", args: [id] });
+  const hash = await writeTagged(walletFromEnv(keyVar, name), { address: registry, abi: faceprintRegistryAbi, functionName: "revoke", args: [id] });
   await confirmTagged(name, hash);
   console.log(`revoked #${id}  ${txUrl(name, hash)}`);
 }
