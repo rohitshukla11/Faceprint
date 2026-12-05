@@ -56,6 +56,7 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         uint64 createdAt;
         uint8 format;
         JobState state;
+        bool selfPaid; // payer is the licence's creator (one account in both roles)
         uint256 licenceId;
         uint256 amount;
     }
@@ -63,11 +64,12 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
     struct Receipt {
         uint256 licenceId;
         address payer; // who the render was made for (brand agent / smart wallet)
-        uint256 amount;
         uint8 format;
+        bool selfPaid; // payer == creator: a user paying for a render of their own face
+        uint64 timestamp;
+        uint256 amount;
         bytes32 renderHash; // sha256 of the final rendered bytes
         bytes32 promptHash; // keccak256 of the canonical prompt record (off-chain JSON)
-        uint64 timestamp;
     }
 
     /// @notice Why a licence is or is not renderable (see `renderStatus`).
@@ -109,7 +111,11 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         uint64 expiry
     );
     event LicenceRevoked(uint256 indexed licenceId, address indexed creator);
-    event JobPaid(bytes32 indexed jobId, uint256 indexed licenceId, address indexed payer, uint256 amount, uint8 format);
+    /// @dev selfPaid: the payer is the licence's creator. Allowed (one account type can hold
+    /// both roles); flagged so dashboards can label self-paid renders.
+    event JobPaid(
+        bytes32 indexed jobId, uint256 indexed licenceId, address indexed payer, uint256 amount, uint8 format, bool selfPaid
+    );
     event JobRefunded(bytes32 indexed jobId, address indexed payer, address indexed caller, uint256 amount);
     /// @dev jobId is zero for the direct path.
     event RenderSettled(
@@ -120,7 +126,8 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         uint256 amount,
         uint8 format,
         bytes32 renderHash,
-        bytes32 promptHash
+        bytes32 promptHash,
+        bool selfPaid
     );
     event ServiceSet(address indexed service, bool allowed);
     event TokenAllowedSet(address indexed token, bool allowed);
@@ -225,16 +232,18 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         if (amount < l.pricePerRender) revert Underpaid(amount, l.pricePerRender);
 
         l.reserved += 1;
+        bool selfPaid = msg.sender == l.creator;
         _jobs[jobId] = Job({
             payer: msg.sender,
             // forge-lint: disable-next-line(unsafe-typecast)
             createdAt: uint64(block.timestamp),
             format: format,
             state: JobState.Paid,
+            selfPaid: selfPaid,
             licenceId: licenceId,
             amount: amount
         });
-        emit JobPaid(jobId, licenceId, msg.sender, amount, format);
+        emit JobPaid(jobId, licenceId, msg.sender, amount, format, selfPaid);
 
         IERC20(l.token).safeTransferFrom(msg.sender, address(this), amount);
     }
@@ -258,7 +267,7 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         j.state = JobState.Settled;
         l.reserved -= 1;
         l.renderCount += 1; // the cap slot was reserved at pay time
-        receiptId = _writeReceipt(licenceId, j.payer, jobId, j.amount, j.format, renderHash, promptHash);
+        receiptId = _writeReceipt(licenceId, j.payer, jobId, j.amount, j.format, renderHash, promptHash, j.selfPaid);
 
         IERC20(l.token).safeTransfer(l.creator, j.amount);
     }
@@ -300,7 +309,7 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         if (amount < l.pricePerRender) revert Underpaid(amount, l.pricePerRender);
 
         l.renderCount += 1;
-        receiptId = _writeReceipt(licenceId, payer, bytes32(0), amount, format, renderHash, promptHash);
+        receiptId = _writeReceipt(licenceId, payer, bytes32(0), amount, format, renderHash, promptHash, payer == l.creator);
 
         IERC20(l.token).safeTransferFrom(msg.sender, l.creator, amount);
     }
@@ -367,21 +376,23 @@ contract FaceprintRegistry is Ownable2Step, ReentrancyGuard {
         uint256 amount,
         uint8 format,
         bytes32 renderHash,
-        bytes32 promptHash
+        bytes32 promptHash,
+        bool selfPaid
     ) private returns (uint256 receiptId) {
         receiptId = ++receiptCount;
         _receipts[receiptId] = Receipt({
             licenceId: licenceId,
             payer: payer,
-            amount: amount,
             format: format,
-            renderHash: renderHash,
-            promptHash: promptHash,
+            selfPaid: selfPaid,
             // forge-lint: disable-next-line(unsafe-typecast)
-            timestamp: uint64(block.timestamp) // safe until year 584,942,417,355
+            timestamp: uint64(block.timestamp), // safe until year 584,942,417,355
+            amount: amount,
+            renderHash: renderHash,
+            promptHash: promptHash
         });
         receiptOfRender[renderHash] = receiptId;
-        emit RenderSettled(receiptId, licenceId, payer, jobId, amount, format, renderHash, promptHash);
+        emit RenderSettled(receiptId, licenceId, payer, jobId, amount, format, renderHash, promptHash, selfPaid);
     }
 
     /// @dev `format` must be exactly one known bit, and that bit must be licensed.

@@ -228,7 +228,7 @@ contract FaceprintRegistryTest is Test {
         uint256 before = usd.balanceOf(brandWallet);
 
         vm.expectEmit(true, true, true, true);
-        emit FaceprintRegistry.JobPaid(JOB, id, brandWallet, PRICE, F11);
+        emit FaceprintRegistry.JobPaid(JOB, id, brandWallet, PRICE, F11, false);
         _pay(id, JOB);
 
         assertEq(usd.balanceOf(brandWallet), before - PRICE);
@@ -241,6 +241,7 @@ contract FaceprintRegistryTest is Test {
         assertEq(j.format, F11);
         assertEq(j.createdAt, block.timestamp);
         assertEq(uint8(j.state), uint8(FaceprintRegistry.JobState.Paid));
+        assertFalse(j.selfPaid);
         assertEq(reg.getLicence(id).reserved, 1);
         assertEq(reg.getLicence(id).renderCount, 0);
     }
@@ -317,7 +318,7 @@ contract FaceprintRegistryTest is Test {
         bytes32 h = _h(1);
 
         vm.expectEmit(true, true, true, true);
-        emit FaceprintRegistry.RenderSettled(1, id, brandWallet, JOB, PRICE, F11, h, PROMPT);
+        emit FaceprintRegistry.RenderSettled(1, id, brandWallet, JOB, PRICE, F11, h, PROMPT, false);
         uint256 rid = _settle(JOB, h);
 
         assertEq(usd.balanceOf(creator), PRICE);
@@ -335,6 +336,7 @@ contract FaceprintRegistryTest is Test {
         assertEq(r.renderHash, h);
         assertEq(r.promptHash, PROMPT);
         assertEq(r.timestamp, block.timestamp);
+        assertFalse(r.selfPaid);
         (uint256 byHash,) = reg.receiptByRender(h);
         assertEq(byHash, rid);
     }
@@ -542,7 +544,7 @@ contract FaceprintRegistryTest is Test {
         uint256 serviceBefore = usd.balanceOf(service);
 
         vm.expectEmit(true, true, true, true);
-        emit FaceprintRegistry.RenderSettled(1, id, brandWallet, bytes32(0), PRICE, F11, h, PROMPT);
+        emit FaceprintRegistry.RenderSettled(1, id, brandWallet, bytes32(0), PRICE, F11, h, PROMPT, false);
         uint256 rid = _settleDirect(id, h);
 
         assertEq(usd.balanceOf(creator), PRICE);
@@ -554,6 +556,72 @@ contract FaceprintRegistryTest is Test {
         assertEq(r.format, F11);
         assertEq(r.renderHash, h);
         assertEq(r.promptHash, PROMPT);
+        assertFalse(r.selfPaid);
+    }
+
+    // ---------------------------------------------- one account, both roles
+    // A single user account can hold a licence on its own face and also run a
+    // brand agent. Paying for its own face is allowed and flagged, not blocked.
+
+    function test_selfPaid_escrowAllowedAndFlagged() public {
+        uint256 id = _register();
+        usd.mint(creator, 1e6);
+        vm.prank(creator);
+        usd.approve(address(reg), type(uint256).max);
+        uint256 before = usd.balanceOf(creator);
+
+        vm.expectEmit(true, true, true, true);
+        emit FaceprintRegistry.JobPaid(JOB, id, creator, PRICE, F11, true);
+        vm.prank(creator);
+        reg.pay(id, JOB, PRICE, F11);
+        assertTrue(reg.getJob(JOB).selfPaid);
+
+        bytes32 h = _h(1);
+        vm.expectEmit(true, true, true, true);
+        emit FaceprintRegistry.RenderSettled(1, id, creator, JOB, PRICE, F11, h, PROMPT, true);
+        uint256 rid = _settle(JOB, h);
+
+        assertTrue(reg.getReceipt(rid).selfPaid);
+        assertEq(reg.getReceipt(rid).payer, creator);
+        assertEq(usd.balanceOf(creator), before, "self-paid render nets to zero for the account");
+        assertEq(reg.getLicence(id).renderCount, 1, "counts against the cap like any render");
+    }
+
+    function test_selfPaid_refundGoesBackToSameAccount() public {
+        uint256 id = _register();
+        usd.mint(creator, 1e6);
+        vm.startPrank(creator);
+        usd.approve(address(reg), type(uint256).max);
+        reg.pay(id, JOB, PRICE, F11);
+        reg.revoke(id);
+        reg.refund(JOB);
+        vm.stopPrank();
+        assertEq(usd.balanceOf(creator), 1e6);
+        assertEq(uint8(_state(JOB)), uint8(FaceprintRegistry.JobState.Refunded));
+    }
+
+    function test_selfPaid_directPathFlagged() public {
+        uint256 id = _register();
+        bytes32 h = _h(1);
+        vm.expectEmit(true, true, true, true);
+        emit FaceprintRegistry.RenderSettled(1, id, creator, bytes32(0), PRICE, F11, h, PROMPT, true);
+        vm.prank(service);
+        uint256 rid = reg.settleDirect(id, creator, PRICE, h, PROMPT, F11);
+        assertTrue(reg.getReceipt(rid).selfPaid);
+    }
+
+    function test_selfPaid_onlyForThatLicencesCreator() public {
+        uint256 id = _register(); // creator's licence
+        vm.prank(otherCreator);
+        uint256 otherId = reg.registerLicence(address(usd), PRICE, CAP, F11, DNL_HASH, DNL_URI, expiry);
+        usd.mint(creator, 1e6);
+        vm.startPrank(creator);
+        usd.approve(address(reg), type(uint256).max);
+        reg.pay(otherId, _j(1), PRICE, F11); // creator paying someone else's face
+        reg.pay(id, _j(2), PRICE, F11); // creator paying their own
+        vm.stopPrank();
+        assertFalse(reg.getJob(_j(1)).selfPaid);
+        assertTrue(reg.getJob(_j(2)).selfPaid);
     }
 
     function test_settleDirect_acceptsOverpayment() public {
