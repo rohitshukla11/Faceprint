@@ -7,7 +7,11 @@
     ".": "./src/index.ts",
     "./tagged": "./src/tagged.ts",
     "./chains": "./src/chains.ts",
-    "./registry": "./src/registry.ts"
+    "./registry": "./src/registry.ts",
+    "./altana": "./src/altana.ts",
+    "./erc8004": "./src/erc8004.ts",
+    "./networks": "./src/networks.ts",
+    "./dnl": "./src/dnl.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -19,7 +23,8 @@
     "fund": "tsx scripts/fund.ts",
     "altana:quote": "tsx scripts/altana-quote.ts",
     "sweep:retired": "tsx scripts/sweep-retired.ts",
-    "licence": "tsx scripts/licence.ts"
+    "licence": "tsx scripts/licence.ts",
+    "grant:session": "tsx scripts/grant-agent-session.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.2.0",

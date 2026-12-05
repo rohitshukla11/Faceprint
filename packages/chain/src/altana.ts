@@ -116,6 +116,24 @@ export async function quoteAsSession(
   return client.quoteExecute({ session, calls: calls.map((c) => ({ value: 0n, ...c })), feeToken });
 }
 
+/** The non-secret parts of a session, to store after a grant (the key stays in the agent's env). */
+export type StoredSession = { walletAddress: Address; publicKey: Hex; expiry: number; permissions: unknown };
+
+export function sessionToStored(session: Session): StoredSession {
+  return JSON.parse(JSON.stringify(
+    { walletAddress: session.walletAddress, publicKey: session.publicKey, expiry: session.expiry, permissions: session.permissions },
+    (_k, v) => (typeof v === "bigint" ? { $bigint: v.toString() } : v),
+  ));
+}
+
+/** Rebuild a granted session from its stored parts and the agent's own session key. */
+export function sessionFromStored(stored: StoredSession, sessionKey: Hex): Session {
+  const permissions = JSON.parse(JSON.stringify(stored.permissions), (_k, v) =>
+    v && typeof v === "object" && "$bigint" in v ? BigInt(v.$bigint) : v,
+  ) as SessionPermissions;
+  return { walletAddress: stored.walletAddress, publicKey: stored.publicKey, expiry: stored.expiry, permissions, signer: signerFromPrivateKey(sessionKey) };
+}
+
 export async function revokeAltanaSession(
   client: Client,
   args: { wallet: Awaited<ReturnType<typeof createAltanaWallet>>; adminKey: Hex; session: Session },
