@@ -1,0 +1,719 @@
+{
+  "grantQuotes": {
+    "register_false": {
+      "lines": [
+        {
+          "chainId": 11142220,
+          "kind": "account",
+          "payer": "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC",
+          "feeToken": "0x0000000000000000000000000000000000000000",
+          "value": "0",
+          "needed": "420718480004207174",
+          "neededFromRelay": false,
+          "legs": [
+            {
+              "chainId": 11142220,
+              "combinedGas": "2505602"
+            }
+          ],
+          "charges": [
+            {
+              "chainId": 11142220,
+              "feeToken": "0x0000000000000000000000000000000000000000",
+              "fee": "420718480004207174",
+              "feeTokenDeficit": "0"
+            }
+          ],
+          "fee": "420718480004207174",
+          "needs": [
+            {
+              "chainId": 11142220,
+              "token": "0x0000000000000000000000000000000000000000",
+              "amount": "420718480004207174",
+              "fromRelay": false
+            }
+          ]
+        }
+      ],
+      "balances": [
+        {
+          "chainId": 11142220,
+          "address": "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC",
+          "token": "0x0000000000000000000000000000000000000000",
+          "symbol": "S-CELO",
+          "decimals": 18,
+          "balance": "1104509512774535858",
+          "needed": "420718480004207174",
+          "sufficient": true
+        }
+      ],
+      "complete": true
+    },
+    "register_true": {
+      "lines": [
+        {
+          "chainId": 11142220,
+          "kind": "account",
+          "payer": "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC",
+          "feeToken": "0x0000000000000000000000000000000000000000",
+          "value": "239182430963252880",
+          "needed": "797879530968839843",
+          "neededFromRelay": false,
+          "legs": [
+            {
+              "chainId": 11142220,
+              "combinedGas": "3542329"
+            }
+          ],
+          "charges": [
+            {
+              "chainId": 11142220,
+              "feeToken": "0x0000000000000000000000000000000000000000",
+              "fee": "558697100005586963",
+              "feeTokenDeficit": "0"
+            }
+          ],
+          "fee": "558697100005586963",
+          "needs": [
+            {
+              "chainId": 11142220,
+              "token": "0x0000000000000000000000000000000000000000",
+              "amount": "797879530968839843",
+              "fromRelay": false
+            }
+          ]
+        }
+      ],
+      "balances": [
+        {
+          "chainId": 11142220,
+          "address": "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC",
+          "token": "0x0000000000000000000000000000000000000000",
+          "symbol": "S-CELO",
+          "decimals": 18,
+          "balance": "1104509512774535858",
+          "needed": "797879530968839843",
+          "sufficient": true
+        }
+      ],
+      "complete": true
+    }
+  },
+  "licence": {
+    "id": "1",
+    "creator": "0x1A840eC63C6f5218185E47B24Cdd3B1A6dc2729b",
+    "price": "20000",
+    "cap": 10,
+    "formats": 7,
+    "expiry": "1797063583",
+    "tx": "0x2c35f7027e891fcf9b9d826de8bbc724943cd7e5cebea0f45f376d69eef3ff4b",
+    "synthetic": true
+  },
+  "B_register_false": {
+    "register": false,
+    "grant": {
+      "status": "granted",
+      "tx": "0xbda4bd15ce576efb1be162bb8c80a4f069de7ea28713253984c0570e6b5bf4a1",
+      "keyHash": "0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a",
+      "keyId": "0xa5bd3b77d72d708714499903c12b67ec2c28e0fc4cfd8f1c6339fb32411b6068",
+      "expiry": 1796466172,
+      "legs": [
+        {
+          "chainId": 11142220,
+          "kind": "account",
+          "status": "CONFIRMED",
+          "transactionHash": "0xbda4bd15ce576efb1be162bb8c80a4f069de7ea28713253984c0570e6b5bf4a1"
+        }
+      ],
+      "registration": [],
+      "celoSpent": "194177760003236296 wei",
+      "tag": {
+        "ours": false,
+        "decoded": null
+      },
+      "approvedSignatureCheckers": [],
+      "permissions": {
+        "calls": [
+          {
+            "to": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "signature": "approve(address,uint256)"
+          },
+          {
+            "to": "0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+            "signature": "pay(uint256,bytes32,uint256,uint8)"
+          }
+        ],
+        "spend": [
+          {
+            "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "limit": "50000",
+            "period": "day"
+          }
+        ]
+      }
+    },
+    "tests": {
+      "t1_payWithinCap": {
+        "jobId": "0x5e89e61ac3bc9f6bbfca5b62fc5dfb00f5bc1dbe385489a52388fd2cc46efeab",
+        "label": "1 approve+pay 0.02 (within cap)",
+        "ok": true,
+        "status": "CONFIRMED",
+        "tx": "0x2769718c6365daea5359cc9cd8fdffd548e2ee0a094dcf82f1bb312e52cb8136",
+        "feeToken": "0x0000000000000000000000000000000000000000",
+        "celoFee": "189484560003158076 wei",
+        "spentBefore": "0",
+        "spentAfter": "0",
+        "tag": {
+          "ours": true,
+          "decoded": {
+            "codes": [
+              "altana",
+              "celo_ec48d82b2245"
+            ],
+            "schemaId": 0,
+            "sender": "0xe17446c4bf00c53e961b1cfbd3115f263282eecc"
+          }
+        },
+        "quote": {
+          "legs": [
+            {
+              "chainId": 11142220,
+              "combinedGas": "2433177"
+            }
+          ],
+          "fee": "408291650004082956",
+          "feeTokenDeficit": "0",
+          "feeToken": "0x0000000000000000000000000000000000000000",
+          "value": "0",
+          "charges": [
+            {
+              "chainId": 11142220,
+              "feeToken": "0x0000000000000000000000000000000000000000",
+              "fee": "408291650004082956",
+              "feeTokenDeficit": "0"
+            }
+          ],
+          "nativeNeeded": "408291650004082956",
+          "nativeNeededFromRelay": false,
+          "needs": [
+            {
+              "chainId": 11142220,
+              "token": "0x0000000000000000000000000000000000000000",
+              "amount": "408291650004082956",
+              "fromRelay": false
+            }
+          ]
+        },
+        "block": "43175016",
+        "spendInfosBefore": [
+          {
+            "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "limit": "50000",
+            "currentSpent": "0",
+            "period": 2
+          },
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "limit": "1000000000000000000",
+            "currentSpent": "0",
+            "period": 2
+          }
+        ],
+        "spendInfosAfter": [
+          {
+            "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "limit": "50000",
+            "currentSpent": "20000",
+            "period": 2
+          },
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "limit": "1000000000000000000",
+            "currentSpent": "189484560003158076",
+            "period": 2
+          }
+        ],
+        "remeasured": "celoFee/spend re-read at the receipt block; the first read hit a lagging RPC node and returned 0"
+      },
+      "t2_payOverCap": {
+        "jobId": "0x5855e03dcb5652682cb1dbdc752d0813662b52e5307a5661554484ad4a88040f",
+        "label": "2 approve+pay 0.04 (0.02 spent + 0.04 > 0.05 cap)",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "spend_limit_exceeded",
+          "statement": "This session key's spending limit does not cover this in USDC.",
+          "relayMessage": "ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e })",
+          "detail": "The relay rejected the request to prepare the call: ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e }) ExceededSpendLimit: the session's spend cap for 0x01c5c0122039549ad1493b8220cabedd739bc44e is exhausted for this period. Check the cap against the token's decimals.",
+          "message": "This session key's spending limit does not cover this in USDC. Grant a new session key with a higher limit, as limits cannot be raised."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "error": {
+            "code": "spend_limit_exceeded",
+            "statement": "This session key's spending limit does not cover this in USDC.",
+            "relayMessage": "ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e })",
+            "detail": "The relay rejected the request to prepare the call: ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e }) ExceededSpendLimit: the session's spend cap for 0x01c5c0122039549ad1493b8220cabedd739bc44e is exhausted for this period. Check the cap against the token's decimals.",
+            "message": "This session key's spending limit does not cover this in USDC. Grant a new session key with a higher limit, as limits cannot be raised."
+          }
+        }
+      },
+      "t3a_wrongSelector": {
+        "label": "3a USDC.transfer (allowlisted contract, not allowlisted selector)",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "call_not_permitted",
+          "statement": "This session key is not allowed to make this call.",
+          "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+          "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+          "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "error": {
+            "code": "call_not_permitted",
+            "statement": "This session key is not allowed to make this call.",
+            "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+            "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+            "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+          }
+        }
+      },
+      "t3b_wrongContract": {
+        "label": "3b ERC-8004 register (not allowlisted contract)",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "call_not_permitted",
+          "statement": "This session key is not allowed to make this call.",
+          "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+          "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+          "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "error": {
+            "code": "call_not_permitted",
+            "statement": "This session key is not allowed to make this call.",
+            "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+            "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+            "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+          }
+        }
+      },
+      "fee_payFeeInUsdc": {
+        "jobId": "0x054ff93c9e734efa55e9ec88f1d910483308bffde1c4fe8f140ad17b78118688",
+        "label": "fee-test approve+pay 0.02, relay fee in USDC",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "insufficient_funds",
+          "statement": "Quote has asset deficits and is expected to fail.",
+          "relayMessage": "quote has asset deficits and is expected to fail",
+          "detail": "The relay rejected the request to submit the call: quote has asset deficits and is expected to fail",
+          "message": "Quote has asset deficits and is expected to fail. Add funds and try again."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "legs": [
+            {
+              "chainId": 11142220,
+              "combinedGas": "2415424"
+            }
+          ],
+          "fee": "608921",
+          "feeTokenDeficit": "448921",
+          "feeToken": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+          "value": "0",
+          "charges": [
+            {
+              "chainId": 11142220,
+              "feeToken": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+              "fee": "608921",
+              "feeTokenDeficit": "448921"
+            }
+          ],
+          "nativeNeeded": "0",
+          "nativeNeededFromRelay": false,
+          "needs": [
+            {
+              "chainId": 11142220,
+              "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+              "amount": "628921",
+              "fromRelay": true,
+              "symbol": "USDC",
+              "decimals": 6
+            }
+          ]
+        }
+      },
+      "t4_revoke": {
+        "ok": true,
+        "status": "revoked",
+        "tx": "0x26c1799b6a4654815d31054d1ce9420c9bc84c48c8f414cc8b7e1597305baa31",
+        "legs": [
+          {
+            "chainId": 11142220,
+            "kind": "account",
+            "status": "CONFIRMED",
+            "transactionHash": "0x26c1799b6a4654815d31054d1ce9420c9bc84c48c8f414cc8b7e1597305baa31"
+          },
+          {
+            "chainId": 11142220,
+            "kind": "registry",
+            "status": "SKIPPED",
+            "reason": "not registered (or already revoked)"
+          }
+        ],
+        "celoSpent": "175306140002921769 wei",
+        "tag": {
+          "ours": false,
+          "decoded": null
+        },
+        "block": "43175041",
+        "remeasured": "re-read at the receipt block"
+      },
+      "t4_payAfterRevoke": {
+        "jobId": "0xc5a7e4b1216461cf0d8811471a371af24d164a77f684c938cace9a16dfd72c66",
+        "label": "4 approve+pay after revoke",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "unknown",
+          "statement": "Key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown.",
+          "relayMessage": "key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown",
+          "detail": "The relay rejected the request to prepare the call: key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown",
+          "message": "Key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown. Try again; the debug log has the whole failure."
+        },
+        "spentBefore": "0",
+        "spentAfter": "0",
+        "quote": {
+          "error": {
+            "code": "unknown",
+            "statement": "Key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown.",
+            "relayMessage": "key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown",
+            "detail": "The relay rejected the request to prepare the call: key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown",
+            "message": "Key hash 0xd8ec25afeb1221869f2906eef8a97ad8b71ed7620f14b0b1a3d961d87f9d0d9a is unknown. Try again; the debug log has the whole failure."
+          }
+        }
+      }
+    },
+    "settles": [
+      {
+        "jobId": "0x5e89e61ac3bc9f6bbfca5b62fc5dfb00f5bc1dbe385489a52388fd2cc46efeab",
+        "renderHash": "0x48f06bf2e74d4470eb144dbb40ae08ac031d68983892622781f99e97ddb1ee1a",
+        "promptHash": "0x549155a8dc57185f6a240418af20f24dbf928085141aacfa3f491900e9930587",
+        "tx": "0xc94a2f22f32d5a778a9cd6fd92e3eed1fa0dd6d42979b14f1c4740a131290420"
+      }
+    ]
+  },
+  "A_register_true": {
+    "register": true,
+    "grant": {
+      "status": "granted",
+      "tx": "0x71555656931c0c5a6c3dc42bdb6180ddcaec43bcec8474e30d13115e89f8618a",
+      "keyHash": "0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d",
+      "keyId": "0x10bed548801a47ff28efff93f42cc815e37f5ced49ebd1403c4027ae4818ac66",
+      "expiry": 1796466363,
+      "legs": [
+        {
+          "chainId": 11142220,
+          "kind": "account",
+          "status": "CONFIRMED",
+          "transactionHash": "0x71555656931c0c5a6c3dc42bdb6180ddcaec43bcec8474e30d13115e89f8618a",
+          "blockNumber": "43175184"
+        },
+        {
+          "chainId": 11142220,
+          "kind": "registry",
+          "status": "CONFIRMED",
+          "via": "bundled",
+          "transactionHash": "0x71555656931c0c5a6c3dc42bdb6180ddcaec43bcec8474e30d13115e89f8618a",
+          "blockNumber": "43175184"
+        }
+      ],
+      "registration": [
+        {
+          "chainId": 11142220,
+          "kind": "registry",
+          "status": "CONFIRMED",
+          "via": "bundled",
+          "transactionHash": "0x71555656931c0c5a6c3dc42bdb6180ddcaec43bcec8474e30d13115e89f8618a",
+          "blockNumber": "43175184"
+        }
+      ],
+      "celoSpent": "0.475298773607254834",
+      "tag": {
+        "ours": false,
+        "decoded": null
+      },
+      "approvedSignatureCheckers": [],
+      "permissions": {
+        "calls": [
+          {
+            "to": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "signature": "approve(address,uint256)"
+          },
+          {
+            "to": "0xe344b053a8935acb887863bb6201b6fc9cbc2320",
+            "signature": "pay(uint256,bytes32,uint256,uint8)"
+          }
+        ],
+        "spend": [
+          {
+            "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "limit": "50000",
+            "period": "day"
+          }
+        ]
+      }
+    },
+    "tests": {
+      "t1_payWithinCap": {
+        "jobId": "0x46a28c31dd0f551dcbb1546e768b3275cb813552714da3f6e72e8f86b1aa4ad9",
+        "label": "1 approve+pay 0.02 (within cap)",
+        "ok": true,
+        "blocked": false,
+        "spentBefore": "0",
+        "spentAfter": "0",
+        "quote": {
+          "legs": [
+            {
+              "chainId": 11142220,
+              "combinedGas": "2433177"
+            }
+          ],
+          "fee": "408291650004082956",
+          "feeTokenDeficit": "0",
+          "feeToken": "0x0000000000000000000000000000000000000000",
+          "value": "0",
+          "charges": [
+            {
+              "chainId": 11142220,
+              "feeToken": "0x0000000000000000000000000000000000000000",
+              "fee": "408291650004082956",
+              "feeTokenDeficit": "0"
+            }
+          ],
+          "nativeNeeded": "408291650004082956",
+          "nativeNeededFromRelay": false,
+          "needs": [
+            {
+              "chainId": 11142220,
+              "token": "0x0000000000000000000000000000000000000000",
+              "amount": "408291650004082956",
+              "fromRelay": false
+            }
+          ]
+        },
+        "recovered": "intent confirmed; the spike then threw on a lagging-RPC read; tx recovered from the JobPaid log",
+        "tx": "0xaf340cd2477d077cbdc56cc5746f653be58b140a393de3c17bf0d23d3b491706",
+        "block": "43175206",
+        "celoFee": "189484560003158076 wei",
+        "tag": {
+          "ours": true,
+          "decoded": {
+            "codes": [
+              "altana",
+              "celo_ec48d82b2245"
+            ],
+            "schemaId": 0,
+            "sender": "0xe17446c4bf00c53e961b1cfbd3115f263282eecc"
+          }
+        },
+        "spendInfosBefore": [
+          {
+            "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "limit": "50000",
+            "currentSpent": "0",
+            "period": 2
+          },
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "limit": "1000000000000000000",
+            "currentSpent": "0",
+            "period": 2
+          }
+        ],
+        "spendInfosAfter": [
+          {
+            "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+            "limit": "50000",
+            "currentSpent": "20000",
+            "period": 2
+          },
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "limit": "1000000000000000000",
+            "currentSpent": "189484560003158076",
+            "period": 2
+          }
+        ],
+        "spendInfosNote": "limit/currentSpent in each token's smallest unit; the native (0x0) line is the SDK's default fee cap (1 CELO/day)"
+      },
+      "t2_payOverCap": {
+        "jobId": "0x9359e105963f34c24741529281b23fc00ab43f3b7c836c3844106c799da960e7",
+        "label": "2 approve+pay 0.04 (0.02 spent + 0.04 > 0.05 cap)",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "spend_limit_exceeded",
+          "statement": "This session key's spending limit does not cover this in USDC.",
+          "relayMessage": "ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e })",
+          "detail": "The relay rejected the request to prepare the call: ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e }) ExceededSpendLimit: the session's spend cap for 0x01c5c0122039549ad1493b8220cabedd739bc44e is exhausted for this period. Check the cap against the token's decimals.",
+          "message": "This session key's spending limit does not cover this in USDC. Grant a new session key with a higher limit, as limits cannot be raised."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "error": {
+            "code": "spend_limit_exceeded",
+            "statement": "This session key's spending limit does not cover this in USDC.",
+            "relayMessage": "ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e })",
+            "detail": "The relay rejected the request to prepare the call: ExceededSpendLimit(ExceededSpendLimit { token: 0x01c5c0122039549ad1493b8220cabedd739bc44e }) ExceededSpendLimit: the session's spend cap for 0x01c5c0122039549ad1493b8220cabedd739bc44e is exhausted for this period. Check the cap against the token's decimals.",
+            "message": "This session key's spending limit does not cover this in USDC. Grant a new session key with a higher limit, as limits cannot be raised."
+          }
+        }
+      },
+      "t3a_wrongSelector": {
+        "label": "3a USDC.transfer (allowlisted contract, not allowlisted selector)",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "call_not_permitted",
+          "statement": "This session key is not allowed to make this call.",
+          "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+          "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+          "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "error": {
+            "code": "call_not_permitted",
+            "statement": "This session key is not allowed to make this call.",
+            "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+            "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x01c5c0122039549ad1493b8220cabedd739bc44e, data: 0xa9059cbb0000000000000000000000001a840ec63c6f5218185e47b24cdd3b1a6dc2729b0000000000000000000000000000000000000000000000000000000000000001 })",
+            "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+          }
+        }
+      },
+      "t3b_wrongContract": {
+        "label": "3b ERC-8004 register (not allowlisted contract)",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "call_not_permitted",
+          "statement": "This session key is not allowed to make this call.",
+          "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+          "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+          "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "error": {
+            "code": "call_not_permitted",
+            "statement": "This session key is not allowed to make this call.",
+            "relayMessage": "UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+            "detail": "The relay rejected the request to prepare the call: UnauthorizedCall(UnauthorizedCall { keyHash: 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d, target: 0x8004a818bfb912233c491871b3d84c89a494bd9e, data: 0xf2c298be00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000007646174613a2c7800000000000000000000000000000000000000000000000000 })",
+            "message": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+          }
+        }
+      },
+      "fee_payFeeInUsdc": {
+        "jobId": "0x9eedcb2a0627eb7c44eb305e9a530045afad1165fdffed45c4ed91d585797409",
+        "label": "fee-test approve+pay 0.02, relay fee in USDC",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "message": "The relay reported this transaction FAILED (status code 300) with no receipt on any chain, so it never reached a block: it was refused before being broadcast, not reverted on chain. Bundle 0x779dfce2dd932e58b64bb86d32e8a1dffb5e2d95c3bc27f5718bca346c03b115 on chain 11142220, nonce 73039543091290898407537332358423376865865760605372416772853034432511845859329 — counter 1 on lane 0xa17aea98c6b1de53a7f644a2da8438fe86a8cb804cf9d0c3. If the counter is ahead of what `getNonce` reports for that lane, the account never reached this nonce and the intent was dropped for it; the SDK has already discarded its view of the lane, so retrying re-reads the chain."
+        },
+        "spentBefore": "20000",
+        "spentAfter": "20000",
+        "quote": {
+          "legs": [
+            {
+              "chainId": 11142220,
+              "combinedGas": "2415424"
+            }
+          ],
+          "fee": "608921",
+          "feeTokenDeficit": "0",
+          "feeToken": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+          "value": "0",
+          "charges": [
+            {
+              "chainId": 11142220,
+              "feeToken": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+              "fee": "608921",
+              "feeTokenDeficit": "0"
+            }
+          ],
+          "nativeNeeded": "0",
+          "nativeNeededFromRelay": false,
+          "needs": [
+            {
+              "chainId": 11142220,
+              "token": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+              "amount": "608921",
+              "fromRelay": false,
+              "symbol": "USDC",
+              "decimals": 6
+            }
+          ]
+        }
+      },
+      "t4_revoke": {
+        "ok": true,
+        "recovered": "revoke confirmed; the spike then threw on a lagging-RPC balance read",
+        "tx": "0x5146705ec1a1045613536feb49a075d84401c247c4e2e96357d31465c5c9f7f3",
+        "block": "43175229",
+        "celoSpent": "178769460002979491 wei",
+        "tag": {
+          "ours": false,
+          "decoded": null
+        },
+        "spendInfosAfterRevoke": []
+      },
+      "t4_payAfterRevoke": {
+        "jobId": "0xb58a0f49eed3e23a0fd3747ac3b8d612f565075da34c597e9e77f310473bd49e",
+        "label": "4 approve+pay after revoke",
+        "ok": false,
+        "blocked": true,
+        "error": {
+          "code": "unknown",
+          "statement": "Key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown.",
+          "relayMessage": "key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown",
+          "detail": "The relay rejected the request to prepare the call: key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown",
+          "message": "Key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown. Try again; the debug log has the whole failure."
+        },
+        "spentBefore": "0",
+        "spentAfter": "0",
+        "quote": {
+          "error": {
+            "code": "unknown",
+            "statement": "Key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown.",
+            "relayMessage": "key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown",
+            "detail": "The relay rejected the request to prepare the call: key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown",
+            "message": "Key hash 0x4f623249b4e1f6015df7197684c00296981c39846eefd991fb4bc64c2e5db84d is unknown. Try again; the debug log has the whole failure."
+          }
+        }
+      }
+    },
+    "settles": [
+      {
+        "jobId": "0x46a28c31dd0f551dcbb1546e768b3275cb813552714da3f6e72e8f86b1aa4ad9",
+        "renderHash": "0x6a219bb328c87ec2390c19d98f5823cca6ef0cdb1d93d031b4a031ad3fe2b5f1",
+        "promptHash": "0xec1c61d3baa210dc6bcf234b2fba7206693d98a497cf607c824db9bd02570a62",
+        "tx": "0x1a8c576b0e040b8b50977620816c7f3e4bf118fe2d923a853777ed74b6b9742c"
+      }
+    ]
+  },
+  "finishedAt": "2026-12-05T08:27:04.919Z"
+}
