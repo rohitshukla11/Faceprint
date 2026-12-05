@@ -20,12 +20,12 @@ const token = NETWORKS[name].token;
 const pub = publicClientFor(name);
 const from = walletFromEnv("DEPLOYER_PRIVATE_KEY", name);
 
+// The user's account (creator + brand) is the funding source on Sepolia (same key as the
+// deployer), so it is not a target. Retired extra user wallets are swept, not funded.
 // CELO targets: register (~0.04) + link (~0.05) + settles; Altana wallet: root + session KeyStore keys (~0.48 incl. margin) + relay fees (~0.6 CELO per grant on Sepolia).
 const TARGETS: { role: string; keyVar: string; celo: string; usdc?: bigint }[] = [
   { role: "faceprint-service", keyVar: "SERVICE_PRIVATE_KEY", celo: "0.25" },
-  { role: "cafe-agent", keyVar: "CAFE_AGENT_PRIVATE_KEY", celo: "0.15" },
   { role: "anon-bot", keyVar: "ANON_BOT_PRIVATE_KEY", celo: "0.08" },
-  { role: "synthetic-creator", keyVar: "SYNTHETIC_CREATOR_KEY", celo: "0.08" },
   { role: "cafe Altana wallet", keyVar: "CAFE_ALTANA_ADMIN_KEY", celo: "3", usdc: 1_000_000n /* 1 USDC: a USDC-paid relay fee is ~0.6 USDC on Sepolia */ },
 ];
 

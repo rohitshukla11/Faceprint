@@ -79,6 +79,10 @@ for (const [label, functionName, args] of [
 }
 
 const d = readDeployments(name);
+// Keep a record of any registry this one replaces (its txs stay valid evidence).
+if (d.registry?.address && d.registry.address.toLowerCase() !== registry.toLowerCase()) {
+  d.previousRegistries = [...(d.previousRegistries ?? []), { ...d.registry, replacedAt: new Date().toISOString() }];
+}
 d.registry = {
   address: registry,
   owner,

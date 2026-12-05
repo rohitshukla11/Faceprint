@@ -1,0 +1,25 @@
+/** Key roles for .env.<network>.keys (docs/ACCOUNTS.md). No side effects: safe to import. */
+
+/** Generated if missing: platform wallets and the brand agent's own keys. */
+export const KEY_ROLES = {
+  // platform
+  DEPLOYER_PRIVATE_KEY: "platform: registry deployer + owner",
+  SERVICE_PRIVATE_KEY: "platform: faceprint-service ERC-8004 owner + registry service signer",
+  ANON_BOT_PRIVATE_KEY: "platform: anon-bot ERC-8004 owner, no Self",
+  // the brand agent's own keys, granted by the user's account
+  CAFE_ALTANA_ADMIN_KEY: "Altana wallet admin (wallet address = this EOA); see docs/ACCOUNTS.md, open question",
+  CAFE_SESSION_KEY: "agent's Altana session key (scoped, revocable)",
+  CAFE_SESSION_KEY_B: "agent's Altana session key B (register: false variant)",
+  CAFE_SESSION_KEY_A2: "agent's Altana session key A2 (a revoked key stays in the KeyStore)",
+} as const;
+
+/** Supplied by the user, never generated. */
+export const USER_KEYS = {
+  USER_PRIVATE_KEY: "the user's account: creator (own licences) and brand (owns the agent)",
+} as const;
+
+/** Extra user wallets from before the one-account model. Not generated; sweep, then delete. */
+export const RETIRED_KEYS = {
+  CAFE_AGENT_PRIVATE_KEY: "retired: cafe-agent ERC-8004 owner (agent moves to the user's account)",
+  SYNTHETIC_CREATOR_KEY: "retired: separate creator wallet (the user's account registers licences)",
+} as const;

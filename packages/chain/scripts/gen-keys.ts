@@ -3,22 +3,17 @@
  * `.env*`, mode 0600). Never prints a key: only names and addresses.
  *
  *   pnpm --filter @faceprint/chain keys:gen -- celoSepolia
+ *
+ * Account model (docs/ACCOUNTS.md): there is one user account type. A user's
+ * own wallet is never generated here: USER_PRIVATE_KEY is supplied by that
+ * user (on Sepolia, the demo user's wallet; on mainnet each person keeps their
+ * own key on their own machine, so the mainnet file has none).
  */
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Hex } from "viem";
 
-export const KEY_ROLES = {
-  DEPLOYER_PRIVATE_KEY: "registry deployer + owner",
-  SERVICE_PRIVATE_KEY: "faceprint-service: ERC-8004 owner + registry service signer",
-  CAFE_AGENT_PRIVATE_KEY: "cafe-agent: ERC-8004 owner",
-  CAFE_ALTANA_ADMIN_KEY: "cafe-agent Altana wallet admin (wallet address = this EOA)",
-  CAFE_SESSION_KEY: "cafe-agent Altana session key (scoped, revocable)",
-  CAFE_SESSION_KEY_B: "cafe-agent Altana session key B (register: false variant)",
-  CAFE_SESSION_KEY_A2: "cafe-agent Altana session key A2 (register: true rerun; a revoked key stays in the KeyStore)",
-  ANON_BOT_PRIVATE_KEY: "anon-bot: ERC-8004 owner, no Self",
-  SYNTHETIC_CREATOR_KEY: "synthetic test creator (registers the test licence)",
-} as const;
+import { KEY_ROLES, RETIRED_KEYS, USER_KEYS } from "./gen-keys-roles.js";
 
 const network = process.argv.slice(2).find((a) => a !== "--") ?? "celoSepolia";
 if (network !== "celoSepolia" && network !== "celo") throw new Error("network must be celoSepolia or celo");
@@ -28,7 +23,10 @@ const existing = existsSync(file) ? readFileSync(file, "utf8") : "";
 const have = new Set(existing.split("\n").map((l) => l.split("=")[0]));
 const added: string[] = [];
 let out = existing && !existing.endsWith("\n") ? existing + "\n" : existing;
-for (const name of Object.keys(KEY_ROLES)) {
+// On mainnet only platform keys live here: a brand's agent keys stay on that user's machine.
+const PLATFORM = ["DEPLOYER_PRIVATE_KEY", "SERVICE_PRIVATE_KEY", "ANON_BOT_PRIVATE_KEY"];
+const toGenerate = Object.keys(KEY_ROLES).filter((n) => network === "celoSepolia" || PLATFORM.includes(n));
+for (const name of toGenerate) {
   if (have.has(name)) continue;
   out += `${name}=${generatePrivateKey()}\n`;
   added.push(name);
@@ -40,6 +38,12 @@ const env = Object.fromEntries(
   out.split("\n").filter(Boolean).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
 );
 console.log(`keys file: .env.${network}.keys (added: ${added.join(", ") || "none"})`);
-for (const [name, role] of Object.entries(KEY_ROLES)) {
-  console.log(`${privateKeyToAccount(env[name] as Hex).address}  ${name}  (${role})`);
-}
+const show = (roles: Record<string, string>, missing: string) => {
+  for (const [name, role] of Object.entries(roles)) {
+    const addr = env[name] ? privateKeyToAccount(env[name] as Hex).address : missing;
+    console.log(`${addr}  ${name}  (${role})`);
+  }
+};
+show(Object.fromEntries(Object.entries(KEY_ROLES).filter(([n]) => toGenerate.includes(n) || env[n])), "(missing)");
+show(USER_KEYS, network === "celo" ? "(not stored: each user signs with their own wallet)" : "(not set: add your own key)");
+show(Object.fromEntries(Object.entries(RETIRED_KEYS).filter(([n]) => env[n])), "");

@@ -13,6 +13,10 @@
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain altana:spike            # plan + quotes
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain altana:spike -- --send  # run it
  * Evidence → deployments/altana-spike-sepolia.json (no secrets).
+ *
+ * Historical: run on 5 Dec 2026 against registry v1 with wallets from before the
+ * one-account model (a separate synthetic creator and Altana admin). Kept as the
+ * record of the go/no-go evidence; the demo now uses the user's account.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { encodeFunctionData, erc20Abi, parseEventLogs, formatEther, formatUnits, keccak256, toHex, type Address, type Hash, type Hex } from "viem";

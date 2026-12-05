@@ -7,22 +7,34 @@
  *   … agents:register -- --send            # register agents not yet in deployments/*.json
  *   … agents:register -- --link            # setAgentURI with canonical + Self cross-links
  *   … agents:register -- --only=anon-bot   # restrict to some agents (comma list)
+ *   … agents:register -- --adopt [--send]  # move an agent from a retired owner key to the user's account
+ *   … agents:register -- --set-wallet [--send]  # setAgentWallet to the Altana wallet (signed by it)
+ *
+ * One account type (docs/ACCOUNTS.md): the brand's agent is owned by the user's
+ * account (USER_PRIVATE_KEY). Platform agents stay on platform keys.
+ * ALTANA_WALLET_KEY_VAR names the key whose EOA is the Altana wallet
+ * (default CAFE_ALTANA_ADMIN_KEY; USER_PRIVATE_KEY if the account's own EOA is it).
  */
-import { encodeFunctionData, formatEther, type Address } from "viem";
+import { encodeFunctionData, formatEther, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { publicClientFor, walletFromEnv, type ChainName } from "../src/chains.js";
-import { caip10, identityRegistryAbi, registeredAgentId, registrationRecord, toDataUri, type AgentRegistration } from "../src/erc8004.js";
+import { agentWalletDomain, agentWalletTypes, caip10, identityRegistryAbi, registeredAgentId, registrationRecord, toDataUri, type AgentRegistration } from "../src/erc8004.js";
 import { NETWORKS } from "../src/networks.js";
 import { getAttributionCode, tagData, writeTagged } from "../src/tagged.js";
-import { addressOf, confirmTagged, loadEnv, readDeployments, txUrl, writeDeployments } from "./lib.js";
+import { addressOf, confirmTagged, key, loadEnv, readDeployments, txUrl, writeDeployments } from "./lib.js";
 
 const REPO = "https://github.com/rohitshukla11/Faceprint";
 
 export interface AgentDef {
   id: "faceprint-service" | "cafe-agent" | "anon-bot";
   keyVar: string;
+  /** a retired owner key this agent may still sit on (moved with --adopt) */
+  legacyKeyVar?: string;
   self: boolean;
   record: (name: ChainName) => Parameters<typeof registrationRecord>[0];
 }
+
+const ALTANA_WALLET_KEY_VAR = process.env.ALTANA_WALLET_KEY_VAR ?? "CAFE_ALTANA_ADMIN_KEY";
 
 export const AGENTS: AgentDef[] = [
   {
@@ -42,16 +54,17 @@ export const AGENTS: AgentDef[] = [
   },
   {
     id: "cafe-agent",
-    keyVar: "CAFE_AGENT_PRIVATE_KEY",
+    keyVar: "USER_PRIVATE_KEY",
+    legacyKeyVar: "CAFE_AGENT_PRIVATE_KEY",
     self: true,
     record: (name) => ({
       name: "cafe-agent",
       description:
-        "Brand agent for a café (synthetic demo). Buys Faceprint renders from its Altana smart wallet under an on-chain " +
+        "Brand agent for a café (synthetic demo), owned by a Faceprint user account. Buys Faceprint renders from its Altana smart wallet under an on-chain " +
         "session key: spend cap, contract allowlist, expiry.",
       services: [
         { name: "web", endpoint: REPO },
-        { name: "agentWallet", endpoint: caip10(NETWORKS[name].chainId, addressOf("CAFE_ALTANA_ADMIN_KEY")) },
+        { name: "agentWallet", endpoint: caip10(NETWORKS[name].chainId, addressOf(ALTANA_WALLET_KEY_VAR)) },
       ],
       x402Support: false,
       active: true,
@@ -73,7 +86,9 @@ export const AGENTS: AgentDef[] = [
 
 const name = loadEnv();
 const net = NETWORKS[name];
-const mode = process.argv.includes("--link") ? "link" : process.argv.includes("--send") ? "send" : "dry-run";
+const argv = process.argv;
+const send = argv.includes("--send");
+const mode = argv.includes("--link") ? "link" : argv.includes("--adopt") ? "adopt" : argv.includes("--set-wallet") ? "set-wallet" : send ? "send" : "dry-run";
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 const agents = AGENTS.filter((a) => !only || only.includes(a.id));
 getAttributionCode(); // fail fast: nothing untagged
@@ -89,6 +104,53 @@ function crossLinks(a: AgentDef): AgentRegistration[] {
   if (rec.erc8004AgentId) links.push({ agentId: Number(rec.erc8004AgentId), agentRegistry: caip10(net.chainId, net.erc8004.identity) });
   if (rec.selfAgentId) links.push({ agentId: Number(rec.selfAgentId), agentRegistry: caip10(net.chainId, net.self.registry) });
   return links;
+}
+
+// --adopt: move agents off a retired owner key onto the key the model says owns them.
+if (mode === "adopt") {
+  for (const a of agents) {
+    const id = d.agents[a.id]?.erc8004AgentId;
+    if (!id || !a.legacyKeyVar) continue;
+    const onchain = await client.readContract({ address: net.erc8004.identity, abi: identityRegistryAbi, functionName: "ownerOf", args: [BigInt(id)] });
+    const target = addressOf(a.keyVar), legacy = addressOf(a.legacyKeyVar);
+    if (onchain.toLowerCase() === target.toLowerCase()) { console.log(`${a.id}: agentId ${id} already owned by ${target}`); continue; }
+    if (onchain.toLowerCase() !== legacy.toLowerCase()) throw new Error(`${a.id}: owner ${onchain} is neither ${target} nor the retired ${legacy}`);
+    console.log(JSON.stringify({ agent: a.id, mode, agentId: id, from: legacy, to: target, note: "transfer clears agentWallet; run --set-wallet after" }));
+    if (!send) continue;
+    const hash = await writeTagged(walletFromEnv(a.legacyKeyVar, name), {
+      address: net.erc8004.identity, abi: identityRegistryAbi, functionName: "transferFrom", args: [legacy, target, BigInt(id)],
+    });
+    await confirmTagged(name, hash);
+    d.agents[a.id] = { ...d.agents[a.id], owner: target, previousOwner: legacy, adoptTx: hash };
+    writeDeployments(name, d);
+  }
+  process.exit(0);
+}
+
+// --set-wallet: the Altana wallet signs AgentWalletSet; the agent's owner submits it.
+if (mode === "set-wallet") {
+  for (const a of agents.filter((x) => x.id === "cafe-agent")) {
+    const id = d.agents[a.id]?.erc8004AgentId;
+    if (!id) { console.log(`${a.id}: not registered`); continue; }
+    const owner = addressOf(a.keyVar);
+    const walletAccount = privateKeyToAccount(key(ALTANA_WALLET_KEY_VAR) as Hex);
+    const current = await client.readContract({ address: net.erc8004.identity, abi: identityRegistryAbi, functionName: "getAgentWallet", args: [BigInt(id)] });
+    console.log(JSON.stringify({ agent: a.id, mode, agentId: id, owner, current, newWallet: walletAccount.address, signer: ALTANA_WALLET_KEY_VAR }));
+    if (current.toLowerCase() === walletAccount.address.toLowerCase()) { console.log("  already set"); continue; }
+    if (!send) continue;
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + 240);
+    const signature = await walletAccount.signTypedData({
+      domain: agentWalletDomain(net.chainId, net.erc8004.identity), types: agentWalletTypes, primaryType: "AgentWalletSet",
+      message: { agentId: BigInt(id), newWallet: walletAccount.address, owner, deadline },
+    });
+    const hash = await writeTagged(walletFromEnv(a.keyVar, name), {
+      address: net.erc8004.identity, abi: identityRegistryAbi, functionName: "setAgentWallet", args: [BigInt(id), walletAccount.address, deadline, signature],
+    });
+    await confirmTagged(name, hash);
+    d.agents[a.id] = { ...d.agents[a.id], agentWallet: walletAccount.address, setWalletTx: hash };
+    writeDeployments(name, d);
+  }
+  process.exit(0);
 }
 
 let totalCelo = 0n;

@@ -10,8 +10,26 @@ export const identityRegistryAbi = parseAbi([
   "function setAgentURI(uint256 agentId, string newURI)",
   "function tokenURI(uint256 tokenId) view returns (string)",
   "function ownerOf(uint256 tokenId) view returns (address)",
+  "function transferFrom(address from, address to, uint256 tokenId)",
+  "function getAgentWallet(uint256 agentId) view returns (address)",
+  "function setAgentWallet(uint256 agentId, address newWallet, uint256 deadline, bytes signature)",
   "event Registered(uint256 indexed agentId, string agentURI, address indexed owner)",
 ]);
+
+/**
+ * EIP-712 for setAgentWallet: the new wallet signs it, the agent's owner sends it.
+ * A transfer of the agent NFT clears agentWallet, so set it again after one.
+ */
+export const agentWalletTypes = {
+  AgentWalletSet: [
+    { name: "agentId", type: "uint256" },
+    { name: "newWallet", type: "address" },
+    { name: "owner", type: "address" },
+    { name: "deadline", type: "uint256" },
+  ],
+} as const;
+export const agentWalletDomain = (chainId: number, registry: Address) =>
+  ({ name: "ERC8004IdentityRegistry", version: "1", chainId, verifyingContract: registry }) as const;
 
 export const REGISTRATION_TYPE = "https://eips.ethereum.org/EIPS/eip-8004#registration-v1";
 
