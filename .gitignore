@@ -27,3 +27,8 @@ contracts/out/
 # third-party agent skill installed by the Loops CLI (public instructions only; safe to un-ignore)
 .agents/skills/loops-agents-open-for-business/
 .claude/skills/loops-agents-open-for-business/
+
+# local runtime state
+.agent/
+service/data/
+demo-render.svg

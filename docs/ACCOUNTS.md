@@ -24,22 +24,30 @@ The agent never holds the account's key.
 
 ## Paying for your own face
 
-Allowed. If the payer is the licence's creator, the registry records the render
-as **self-paid**: `selfPaid` is set on the job, on the receipt, and on the
-`JobPaid` and `RenderSettled` events (both the escrow and the direct path). A
+Allowed, and labelled. The label is **derived off-chain** from the ERC-8004 link
+(decision: option 2, no contract change): a render is **self-paid** when the
+licence's creator is the account behind the paying agent, i.e. the owner of the
+agent's ERC-8004 identity whose `agentWallet` paid, or the payer itself. This is
+what catches the normal case, where the brand tab pays from the account's
+separate Altana wallet: the payer address is the Altana wallet, not the creator,
+so a payer == creator check alone would miss it.
+
+The registry v2 `selfPaid` flag (job, receipt, `JobPaid`, `RenderSettled`) stays
+as it is, but it only covers the narrow case of paying straight from the
+creator's own address; receipts and dashboards use the derived label. A
 self-paid render counts against the licence cap like any other, and the money
-ends up back with the same account. Dashboards label these renders; they are
-never hidden or merged with brand-paid ones.
+ends up back with the same account. Self-paid renders are never hidden or merged
+with brand-paid ones.
 
 ## Where this shows up
 
 | Part | What it does |
 |---|---|
-| Contract | No self-dealing block; `selfPaid` flag (Foundry tests `test_selfPaid_*`). Registry v2 on Sepolia: [`0x912fdf9f…730a`](https://celo-sepolia.blockscout.com/address/0x912fdf9f84f4c7790f99bf124b5f18dc132e730a). |
-| Service | Does not refuse a creator paying for their own face; `payerLabel()` gives "self-paid" or "paid by brand". |
+| Contract | No self-dealing block; unchanged `selfPaid` flag for payer == creator only (Foundry tests `test_selfPaid_*`). Registry v2 on Sepolia: [`0x912fdf9f…730a`](https://celo-sepolia.blockscout.com/address/0x912fdf9f84f4c7790f99bf124b5f18dc132e730a). |
+| Service | Does not refuse a creator paying for their own face; `payerLabel()` (`service/src/label.ts`) derives "self-paid" or "paid by brand" from the ERC-8004 owner and puts it on every receipt. |
 | Agent CLI | Runs on the account's machine; the agent gets only its own keys. |
 | Scripts | `USER_PRIVATE_KEY` is the account (`licence` for the creator role, the brand agent owned by it). It is never generated. |
-| Dashboard (later) | One login; Creator and Brand tabs; self-paid renders labelled. |
+| Dashboard (later) | One login; Creator and Brand tabs; self-paid renders labelled with the same derived rule. |
 
 ## Sepolia demo
 

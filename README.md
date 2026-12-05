@@ -10,8 +10,9 @@ There is one user account type: the same wallet can license its own face
 (creator) and run a brand agent with an Altana wallet (brand). See
 [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 
-> Status: scaffold. Contract + attribution helper implemented; service, agent
-> and web are stubs.
+> Status: contract (registry v2) on Celo Sepolia; render service, brand agent
+> CLI and Sepolia demo implemented (mock renderer, synthetic faces only); web is
+> a placeholder. Mainnet not deployed yet.
 
 ## Layout
 
@@ -19,10 +20,11 @@ There is one user account type: the same wallet can license its own face
 | --- | --- |
 | `contracts/` | Foundry project: `FaceprintRegistry.sol` (licences, revoke, settle, receipts) |
 | `packages/chain/` | Shared viem clients, chain config, `tagged.ts` (the only way to send a tx) |
-| `service/` | Render service (stub): x402 seller, Self Agent ID verifier |
-| `agent/` | Brand agent (stub): Altana session-key wallet, x402 buyer |
+| `service/` | Render service: Self Agent ID check, per-human quota, licence terms + do-not list, x402 v2 (`exact` + `faceprint-escrow`), mock renderer ([docs/SERVICE.md](docs/SERVICE.md)) |
+| `agent/` | Brand agent CLI: `render --as cafe\|anon`; Self-signed requests, escrow paid from the account's Altana wallet with a session key |
 | `web/` | Next.js app (placeholder): creator dashboard, Verify page |
-| `docs/` | `ACCOUNTS.md`, `ALTANA-SPIKE.md`, `REFERENCE.md`, `RESEARCH.md`, `HACKATHON.md` |
+| `scripts/` | `demo-sepolia.ts` (end-to-end demo), `check-tags.sh` |
+| `docs/` | `ACCOUNTS.md`, `SERVICE.md`, `ALTANA-SPIKE.md`, `REFERENCE.md`, `RESEARCH.md`, `HACKATHON.md` |
 
 ## Chains
 

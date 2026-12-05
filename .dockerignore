@@ -1,0 +1,17 @@
+# secrets: never in a build context
+.env*
+*.key
+*.pem
+.self/
+.agent/
+keystore/
+service/data/
+# local / heavy
+**/node_modules
+.git
+contracts/out
+contracts/cache
+contracts/lib
+web/.next
+**/coverage
+*.svg
