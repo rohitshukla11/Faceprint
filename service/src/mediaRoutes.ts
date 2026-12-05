@@ -44,11 +44,8 @@ export async function licenceTerms(chain: ServiceChain, config: ServiceConfig, l
   };
 }
 
-export function mountMedia(app: Hono, d: { config: ServiceConfig; chain: ServiceChain; store: Store; media: MediaVault; auth: Auth; now?: () => number; revokeRetries?: number; retryDelayMs?: number }) {
-  const { config, chain, media, auth, store } = d;
-  const now = d.now ?? Date.now;
-  const chainId = NETWORKS[config.chain].chainId;
-
+/** Account login (dashboard): sign a challenge, get a 1-hour bearer token. */
+export function mountAuth(app: Hono, auth: Auth) {
   app.get("/auth/challenge", (c) => {
     const address = c.req.query("address");
     if (!address || !/^0x[0-9a-fA-F]{40}$/.test(address)) return c.json({ error: "address required" }, 400);
@@ -59,6 +56,12 @@ export function mountMedia(app: Hono, d: { config: ServiceConfig; chain: Service
     const token = await auth.login(b);
     return token ? c.json({ token, address: (b.address as string).toLowerCase() }) : c.json({ error: "bad_signature" }, 401);
   });
+}
+
+export function mountMedia(app: Hono, d: { config: ServiceConfig; chain: ServiceChain; store: Store; media: MediaVault; auth: Auth; now?: () => number; revokeRetries?: number; retryDelayMs?: number }) {
+  const { config, chain, media, auth, store } = d;
+  const now = d.now ?? Date.now;
+  const chainId = NETWORKS[config.chain].chainId;
 
   /** Plain-English consent text for a licence (shown before upload, signed with the images). */
   app.get("/licences/:id/terms", async (c) => {

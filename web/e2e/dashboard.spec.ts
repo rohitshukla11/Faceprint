@@ -1,0 +1,101 @@
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { injectWallet, placeholderPng } from "./wallet";
+
+const SHOTS = new URL("../../docs/screenshots/", import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+// receipt #2 on Sepolia: creator-test's licence #4 paid by the brand's Altana escrow
+const KNOWN_SETTLE = "0x45cbef384d0553c70effa1e4ad2bef03e9a9c5efe9a64e4da46fcfc266d3dc50";
+const RENDER_LICENCE = process.env.E2E_RENDER_LICENCE ?? "4";
+
+async function connectAndSignIn(page: Page) {
+  await page.goto("/");
+  await page.getByTestId("connect-injected").click();
+  await page.getByTestId("sign-in").click();
+  await expect(page.getByTestId("signed-in")).toBeVisible();
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("anonymous bot is refused before any 402", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("anon").click();
+  const r = page.getByTestId("anon-result");
+  await expect(r).toContainText("refused 403");
+  await expect(r).toContainText("unverified_agent");
+  await expect(r).toContainText("no 402 issued");
+  await expect(r.locator('[data-step="self"]')).toHaveAttribute("data-state", "fail");
+});
+
+test("verify page finds a receipt by settle tx and by renderHash", async ({ page }) => {
+  await page.goto(`/verify?q=${KNOWN_SETTLE}`);
+  const r = page.getByTestId("verify-result");
+  await expect(r).toContainText("#4");
+  await expect(r).toContainText("attribution tag verified");
+  await expect(page.getByTestId("verify-label")).toHaveText("paid by brand");
+  const renderHash = (await page.getByTestId("verify-renderhash").textContent())!.trim();
+  await page.goto(`/verify?q=${renderHash}`);
+  await expect(page.getByTestId("verify-result")).toContainText(KNOWN_SETTLE.slice(0, 6));
+  await page.screenshot({ path: `${SHOTS}verify.png`, fullPage: true });
+});
+
+test("brand tab: managed agent with Self ID, ERC-8004, live session, budget, labelled receipts", async ({ page }) => {
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "CAFE_ALTANA_ADMIN_KEY" });
+  await connectAndSignIn(page);
+  await page.getByTestId("tab-brand").click();
+  await expect(page.getByTestId("managed-notice")).toContainText("its keys sit on the service");
+  await expect(page.getByTestId("managed-notice")).toContainText("revoke");
+  await expect(page.getByTestId("altana-address")).toContainText("0xe17446C4bF00c53E961B1Cfbd3115f263282eecC");
+  await expect(page.getByTestId("self-status")).toContainText("Self agent #269");
+  await expect(page.getByTestId("erc8004-status")).toContainText("#1231");
+  await expect(page.getByTestId("session-live")).toContainText("FaceprintRegistry.pay");
+  await expect(page.getByTestId("budget")).toContainText("of 0.03 USDC");
+  await expect(page.getByTestId("receipts")).toContainText("paid by brand");
+  await page.getByTestId("quote-revoke").click();
+  await expect(page.getByTestId("quote")).toContainText(/Revoke costs about [0-9.]+ CELO/);
+  await page.screenshot({ path: `${SHOTS}brand-tab.png`, fullPage: true });
+});
+
+test("creator: create licence, consent + upload a synthetic photo, revoke deletes it", async ({ page }) => {
+  test.skip(!process.env.E2E_SEND, "sends Sepolia transactions: run with E2E_SEND=1");
+  await injectWallet(page, "CREATOR_TEST_PRIVATE_KEY");
+  await connectAndSignIn(page);
+  await expect(page.getByTestId("creator-tab")).toBeVisible();
+  await page.getByTestId("price").fill("0.01");
+  await page.getByTestId("cap").fill("5");
+  await page.getByTestId("days").fill("2");
+  await page.getByTestId("create-licence").click();
+  await expect(page.getByTestId("last-result")).toContainText(/Licence #\d+ registered \(attribution tag verified\)/, { timeout: 120_000 });
+  const id = /#(\d+)/.exec((await page.getByTestId("last-result").textContent())!)![1]!;
+
+  const panel = page.getByTestId("photos-panel");
+  await expect(page.getByTestId("terms")).toContainText("I license my likeness");
+  await expect(page.getByTestId("upload")).toBeDisabled();
+  await page.getByTestId("files").setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: await placeholderPng() });
+  await expect(page.getByTestId("upload")).toBeDisabled(); // no consent yet
+  await page.getByTestId("consent").check();
+  await page.getByTestId("upload").click();
+  await expect(page.getByTestId("upload-result")).toContainText("Uploaded 1 photo(s)");
+  await expect(panel.locator(".thumbs img")).toHaveCount(1);
+  await expect(page.getByTestId(`photos-${id}`)).toHaveText("1");
+  await page.screenshot({ path: `${SHOTS}creator-tab.png`, fullPage: true });
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId(`revoke-${id}`).click();
+  await expect(page.getByTestId("last-result")).toContainText(`Licence #${id} revoked. Reference photos deleted: 1.`, { timeout: 120_000 });
+  await expect(page.locator(`tr[data-licence="${id}"]`)).toContainText("revoked");
+  await expect(page.getByTestId(`photos-${id}`)).toHaveText("0");
+});
+
+test("brand: request a render, live steps, paid by brand", async ({ page }) => {
+  test.skip(!process.env.E2E_RENDER, "pays from the Altana session on Sepolia: run with E2E_RENDER=1");
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "CAFE_ALTANA_ADMIN_KEY" });
+  await connectAndSignIn(page);
+  await page.getByTestId("tab-brand").click();
+  await page.getByTestId("render-licence").fill(RENDER_LICENCE);
+  await page.getByTestId("request-render").click();
+  const steps = page.getByTestId("steps");
+  for (const s of ["self", "quote", "pay", "render", "receipt"]) await expect(steps.locator(`[data-step="${s}"]`)).toHaveAttribute("data-state", "ok", { timeout: 180_000 });
+  await expect(page.getByTestId("render-label")).toHaveText("paid by brand");
+  await page.screenshot({ path: `${SHOTS}brand-render.png`, fullPage: true });
+});

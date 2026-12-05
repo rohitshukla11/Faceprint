@@ -20,6 +20,10 @@ import { defaultMediaDir, MediaVault } from "./media.js";
 import { watchRevocations } from "./mediaRoutes.js";
 import { SelfVerifier } from "./self.js";
 import { storeFromEnv } from "./store.js";
+import { AgentStore } from "./brand.js";
+import { KeyBox } from "./keybox.js";
+import { ChainLedger } from "./ledger.js";
+import { seedCafeAgent } from "./seed.js";
 
 const root = new URL("../../", import.meta.url);
 for (const f of [".env", `.env.${process.env.FACEPRINT_CHAIN ?? "celoSepolia"}.keys`]) {
@@ -74,7 +78,19 @@ if (process.env.MEDIA_ENCRYPTION_KEY) {
   watchRevocations({ chain, media });
   console.log(`reference media: encrypted at ${mediaDir}; revocation watcher on`);
 } else console.log("reference media off: set MEDIA_ENCRYPTION_KEY (32-byte hex) to accept reference photos");
-const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth });
+// managed brand agents (keys sealed with a key derived from MEDIA_ENCRYPTION_KEY)
+let brand;
+if (auth && process.env.MEDIA_ENCRYPTION_KEY) {
+  const agents = new AgentStore(store, new KeyBox(process.env.MEDIA_ENCRYPTION_KEY));
+  const dep = new URL(`deployments/${config.chain === "celo" ? "mainnet" : "sepolia"}.json`, root);
+  const fromBlock = existsSync(dep) ? BigInt(JSON.parse(readFileSync(dep, "utf8")).registry?.block ?? 0) : 0n;
+  const ledger = new ChainLedger(config.chain, pub as never, config.registry, fromBlock, selfPub as never, config.selfChain);
+  brand = { agents, ledger, pub: pub as never };
+  if (process.env.SEED_CAFE_AGENT !== "0") await seedCafeAgent({ root, chain: config.chain, selfChain: config.selfChain, store, agents }).catch((e) => console.log(`cafe agent not seeded: ${(e as Error).message}`));
+  console.log("managed brand agents on (keys sealed at rest)");
+}
+const webOrigins = (process.env.WEB_ORIGINS ?? "http://localhost:3000").split(",").map((x) => x.trim()).filter(Boolean);
+const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth, brand, webOrigins });
 serve({ fetch: app.fetch, port: config.port }, () =>
   console.log(
     `faceprint-service on :${config.port} (${config.chain}, registry ${config.registry}, service ${chain.serviceAddress}, ` +

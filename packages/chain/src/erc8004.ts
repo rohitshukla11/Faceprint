@@ -4,6 +4,7 @@
  * publishes records as data: URIs (self-contained, no hosting).
  */
 import { decodeEventLog, parseAbi, type Address, type Log } from "viem";
+import { base64ToUtf8, utf8ToBase64 } from "./b64.js";
 
 export const identityRegistryAbi = parseAbi([
   "function register(string agentURI) returns (uint256 agentId)",
@@ -68,12 +69,12 @@ export function registrationRecord(r: Omit<RegistrationRecord, "type" | "registr
 const PREFIX = "data:application/json;base64,";
 
 export function toDataUri(record: RegistrationRecord): string {
-  return PREFIX + Buffer.from(JSON.stringify(record), "utf8").toString("base64");
+  return PREFIX + utf8ToBase64(JSON.stringify(record));
 }
 
 export function fromDataUri(uri: string): RegistrationRecord {
   if (!uri.startsWith(PREFIX)) throw new Error("not a base64 JSON data URI");
-  return JSON.parse(Buffer.from(uri.slice(PREFIX.length), "base64").toString("utf8")) as RegistrationRecord;
+  return JSON.parse(base64ToUtf8(uri.slice(PREFIX.length))) as RegistrationRecord;
 }
 
 /** The agentId minted to `owner` by `registry`, from a receipt's logs. */

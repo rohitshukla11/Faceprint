@@ -32,3 +32,7 @@ contracts/out/
 .agent/
 service/data/
 demo-render.svg
+
+# playwright
+web/test-results/
+web/playwright-report/

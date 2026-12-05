@@ -5,6 +5,7 @@
  * cannot read the list, or whose copy does not match the hash, must refuse.
  */
 import { keccak256, toBytes, toHex, type Hex } from "viem";
+import { base64ToBytes, utf8ToBase64 } from "./b64.js";
 
 export const DNL_CATEGORIES = {
   politics: ["politics", "political", "election", "elections", "vote", "voting", "campaign", "politician", "party", "president", "prime minister", "minister", "senator", "parliament", "congress", "referendum"],
@@ -32,7 +33,7 @@ export function encodeDoNotList(list: Omit<DoNotList, "v">): { json: string; uri
     keywords: [...new Set(list.keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))].sort(),
   };
   const json = JSON.stringify(doc);
-  return { json, uri: `data:application/json;base64,${Buffer.from(json, "utf8").toString("base64")}`, hash: keccak256(toBytes(json)) };
+  return { json, uri: `data:application/json;base64,${utf8ToBase64(json)}`, hash: keccak256(toBytes(json)) };
 }
 
 export function parseDoNotList(json: string): DoNotList {
@@ -48,7 +49,7 @@ export async function readDoNotListUri(uri: string, fetchImpl: typeof fetch = fe
     const comma = uri.indexOf(",");
     if (comma < 0) throw new Error("bad data: URI");
     const meta = uri.slice(5, comma), body = uri.slice(comma + 1);
-    return meta.endsWith(";base64") ? new Uint8Array(Buffer.from(body, "base64")) : new TextEncoder().encode(decodeURIComponent(body));
+    return meta.endsWith(";base64") ? base64ToBytes(body) : new TextEncoder().encode(decodeURIComponent(body));
   }
   const url = uri.startsWith("ipfs://") ? `https://ipfs.io/ipfs/${uri.slice(7)}` : uri;
   if (!/^https?:\/\//.test(url)) throw new Error(`unsupported do-not-list URI: ${uri.slice(0, 40)}`);

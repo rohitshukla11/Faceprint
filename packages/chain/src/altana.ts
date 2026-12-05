@@ -205,3 +205,75 @@ export const spendInfosAbi = [
     ],
   },
 ] as const;
+
+/**
+ * A session signer made of a public key only. grantSession reads just the session
+ * signer's publicKey and address (to register the key and its permissions), so the
+ * account can grant a managed agent whose private session key never leaves the
+ * service: the dashboard gets the agent's public key, the admin key signs the grant.
+ */
+export function publicKeySessionSigner(address: Address, publicKey: Hex) {
+  return {
+    type: "privateKey" as const,
+    address,
+    publicKey,
+    signDigest: async (): Promise<Hex> => { throw new Error("public-key-only signer: the session key lives with the agent"); },
+  };
+}
+
+type ManagedGrantArgs = {
+  wallet: Awaited<ReturnType<typeof createAltanaWallet>>;
+  adminKey: Hex;
+  sessionAddress: Address;
+  sessionPublicKey: Hex;
+  permissions: SessionPermissions;
+  expiry: number;
+  register?: boolean;
+  feeSpendLimitWei?: bigint;
+};
+
+/** grantFaceprintSession for a managed agent known only by its public session key. */
+export async function grantFaceprintSessionTo(client: Client, a: ManagedGrantArgs, env: Env = process.env): Promise<GrantSessionResult> {
+  assertNetworkAllowed(chainIdOf(client), env);
+  return client.grantSession({
+    wallet: a.wallet,
+    signer: signerFromPrivateKey(a.adminKey),
+    sessionSigner: publicKeySessionSigner(a.sessionAddress, a.sessionPublicKey),
+    permissions: a.permissions,
+    expiry: a.expiry,
+    register: a.register ?? false,
+    feeToken: NATIVE_TOKEN,
+    ...(a.feeSpendLimitWei !== undefined ? { feeSpendLimit: a.feeSpendLimitWei } : {}),
+  });
+}
+
+export async function quoteFaceprintGrantTo(client: Client, a: ManagedGrantArgs) {
+  return client.quoteGrantSession({
+    wallet: a.wallet,
+    signer: signerFromPrivateKey(a.adminKey),
+    sessionSigner: publicKeySessionSigner(a.sessionAddress, a.sessionPublicKey),
+    permissions: a.permissions,
+    expiry: a.expiry,
+    register: a.register ?? false,
+    feeToken: NATIVE_TOKEN,
+  });
+}
+
+/** Revoke a session by its public key (the account's one-tap revoke; no session key needed). */
+export async function revokeAltanaSessionKey(
+  client: Client,
+  a: { wallet: Awaited<ReturnType<typeof createAltanaWallet>>; adminKey: Hex; sessionPublicKey: Hex },
+  env: Env = process.env,
+) {
+  assertNetworkAllowed(chainIdOf(client), env);
+  return client.revokeSession({ wallet: a.wallet, signer: signerFromPrivateKey(a.adminKey), session: a.sessionPublicKey, feeToken: NATIVE_TOKEN });
+}
+
+export async function quoteRevokeAltanaSessionKey(
+  client: Client,
+  a: { wallet: Awaited<ReturnType<typeof createAltanaWallet>>; adminKey: Hex; sessionPublicKey: Hex },
+) {
+  return client.quoteRevokeSession({ wallet: a.wallet, signer: signerFromPrivateKey(a.adminKey), session: a.sessionPublicKey, feeToken: NATIVE_TOKEN });
+}
+
+export { keyHashForSessionOrKey, accountHasKey } from "@altananetwork/sdk";

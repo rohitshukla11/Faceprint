@@ -30,7 +30,9 @@ import type { AgentVerifier, VerifiedAgent } from "./self.js";
 import { SECONDS_TO_END_OF_DAY, utcDay, type Store } from "./store.js";
 import type { MediaVault } from "./media.js";
 import type { Auth } from "./auth.js";
-import { mountMedia } from "./mediaRoutes.js";
+import { mountAuth, mountMedia } from "./mediaRoutes.js";
+import { cors } from "hono/cors";
+import { mountBrand, type BrandDeps } from "./brand.js";
 
 export const ESCROW_SCHEME = "faceprint-escrow";
 export const AGENT_ID_HEADER = "x-faceprint-agent-id";
@@ -61,6 +63,10 @@ export interface Deps {
   auth?: Auth;
   /** how often POST /media/:id/revoked re-reads a licence the RPC does not yet show as revoked (default 6) */
   revokeRetries?: number;
+  /** managed brand agents, creator views, verify, anon demo (needs auth) */
+  brand?: Omit<BrandDeps, "app" | "config" | "store" | "auth" | "selfFetch" | "media">;
+  /** dashboard origins allowed by CORS (default http://localhost:3000) */
+  webOrigins?: string[];
 }
 
 export interface EscrowQuote {
@@ -110,7 +116,12 @@ export function createApp(deps: Deps) {
     return c.json(json(body), status);
   }
 
+  app.use("*", cors({ origin: deps.webOrigins ?? ["http://localhost:3000"], allowHeaders: ["content-type", "authorization"], allowMethods: ["GET", "POST", "DELETE", "OPTIONS"] }));
+  if (deps.auth) mountAuth(app, deps.auth);
   if (deps.media && deps.auth) mountMedia(app, { config, chain, store, media: deps.media, auth: deps.auth, now, revokeRetries: deps.revokeRetries });
+
+  if (deps.brand && deps.auth)
+    mountBrand({ ...deps.brand, app, config, store, auth: deps.auth, media: deps.media, selfFetch: (url, init) => Promise.resolve(app.fetch(new Request(url, init))) });
 
   app.get("/health", (c) => c.json({ ok: true, chain: config.chain, registry: config.registry, service: chain.serviceAddress, renderer: renderer.name }));
 
@@ -267,6 +278,8 @@ export function createApp(deps: Deps) {
       ...(image.costUsdMicros !== undefined ? { renderCostUsd: (image.costUsdMicros / 1e6).toFixed(4) } : {}),
     };
     await store.log("renders", json(receipt)).catch(() => {});
+    // for the verify page: the off-chain half of the receipt (label, renderer, payment tx)
+    await store.set(`receipt:${renderHashBox.value.toLowerCase()}`, json(receipt)).catch(() => {});
     // x402: the transaction that settled the payment (facilitator for exact; registry settle for escrow)
     c.header("PAYMENT-RESPONSE", encodePaymentResponseHeader({ success: true, transaction: paymentTx ?? txHash, network, payer: pay.payer }));
     return c.json(json({ image: { mime: image.mime, base64: Buffer.from(image.bytes).toString("base64") }, receipt }));

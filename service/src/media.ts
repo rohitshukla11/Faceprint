@@ -91,14 +91,16 @@ export class MediaVault {
   }
 
   /** Delete every reference file for a licence and invalidate all preview links. Idempotent. */
-  async purge(licenceId: bigint, reason: string): Promise<{ deleted: number }> {
+  /** deleted: by this call; totalDeleted: by every purge of this licence (the watcher may have run first) */
+  async purge(licenceId: bigint, reason: string): Promise<{ deleted: number; totalDeleted: number }> {
     const items = await this.list(licenceId);
     rmSync(this.licenceDir(licenceId), { recursive: true, force: true });
     await this.store.del(`media:${licenceId}`);
     await this.store.incrBy(`media:epoch:${licenceId}`, 1);
     await this.store.set("media:licences", (await this.licences()).filter((l) => l !== licenceId.toString()));
     if (items.length) await this.store.log("purges", { licenceId: licenceId.toString(), reason, deleted: items.map((i) => i.sha256), at: new Date().toISOString() });
-    return { deleted: items.length };
+    const totalDeleted = await this.store.incrBy(`media:purged:${licenceId}`, items.length);
+    return { deleted: items.length, totalDeleted };
   }
 
   /** A private, short-lived preview link (not cacheable; dies on purge). */

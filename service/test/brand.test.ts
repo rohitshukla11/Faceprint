@@ -1,0 +1,174 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { NETWORKS } from "@faceprint/chain";
+import { faceprintSessionPermissions } from "@faceprint/chain/altana";
+import { privateKeyToAccount } from "viem/accounts";
+import type { Address, Hex } from "viem";
+import { createApp, type Facilitator } from "../src/app.js";
+import { Auth } from "../src/auth.js";
+import { AgentStore, checkGrantedPermissions, MANAGED_NOTICE } from "../src/brand.js";
+import type { ServiceChain } from "../src/chain.js";
+import type { ServiceConfig } from "../src/config.js";
+import { KeyBox } from "../src/keybox.js";
+import type { Ledger, ReceiptRow } from "../src/ledger.js";
+import { MockRenderer } from "../src/renderer.js";
+import type { AgentVerifier } from "../src/self.js";
+import { FileStore } from "../src/store.js";
+
+const NET = NETWORKS.celoSepolia;
+const REGISTRY = "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a" as Address;
+const owner = privateKeyToAccount(("0x" + "31".repeat(32)) as Hex);
+const other = privateKeyToAccount(("0x" + "32".repeat(32)) as Hex);
+const creator = "0x84278A4a70e93E2a3A37E91239eC7e425664779B" as Address;
+const WALLET = "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC" as Address;
+const config: ServiceConfig = {
+  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", registry: REGISTRY, dataDir: "",
+  quotaPerHumanPerDay: 10, escrowQuoteTtlSeconds: 600, facilitatorUrl: "x", attributionCode: "celo_x", renderReal: false, realMaxImagesPerDay: 20, realMaxUsdMicrosPerDay: 1_000_000,
+};
+const chain = { serviceAddress: "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f", renderStatus: async () => 0 } as unknown as ServiceChain;
+// the real Self verifier refuses a request with no Self signature; this stand-in does the same
+const verifier: AgentVerifier = { verify: async ({ headers }) => (headers["x-self-agent-signature"] ? { ok: false, reason: "test" } : { ok: false, reason: "missing Self Agent ID signature" }) };
+
+const receipt = (o: Partial<ReceiptRow>): ReceiptRow => ({
+  receiptId: "1", licenceId: "4", payer: WALLET, amount: "10000", format: "9:16", renderHash: `0x${"aa".repeat(32)}`, promptHash: `0x${"bb".repeat(32)}`,
+  jobId: `0x${"cc".repeat(32)}`, selfPaid: false, txHash: `0x${"dd".repeat(32)}`, blockNumber: "1", creator, scheme: "escrow", ...o,
+});
+let keysOnAccount: Set<string>;
+const ledger: Ledger = {
+  licencesOf: async () => [],
+  receiptsByPayers: async () => [receipt({}), receipt({ receiptId: "2", creator: owner.address, licenceId: "2" })],
+  lookup: async (q) => (q === `0x${"aa".repeat(32)}` ? { receipt: receipt({}), tagged: true, explorer: "x" } : undefined),
+  selfStatus: async () => ({ verified: true, selfAgentId: "300" }),
+  erc8004: async (id) => (id === 7n ? { owner: owner.address, wallet: WALLET } : { owner: other.address }),
+  sessionSpendToday: async () => ({ limit: "30000", spent: "10000" }),
+};
+
+let store: FileStore, dir: string, auth: Auth, agents: AgentStore;
+const app = () => createApp({
+  config, chain, verifier, renderer: new MockRenderer(), store, facilitator: {} as Facilitator, auth,
+  brand: { agents, ledger, pub: {} as never, hasKey: async (_w, pk) => keysOnAccount.has(pk.toLowerCase()), retryDelayMs: 1 },
+});
+async function token(signer = owner) {
+  const ch = await (await app().request(`/auth/challenge?address=${signer.address}`)).json();
+  const signature = await signer.signMessage({ message: ch.message });
+  const r = await app().request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: signer.address, issuedAt: ch.issuedAt, nonce: ch.nonce, signature }) });
+  return (await r.json()).token as string;
+}
+const call = async (path: string, init: RequestInit = {}, signer = owner) =>
+  app().request(path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${await token(signer)}`, ...(init.headers ?? {}) } });
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "fp-brand-"));
+  store = new FileStore(join(dir, "state"));
+  auth = new Auth(Buffer.alloc(32, 9), NET.chainId);
+  agents = new AgentStore(store, new KeyBox("cd".repeat(32)));
+  keysOnAccount = new Set();
+});
+
+describe("managed agents", () => {
+  it("creates an agent whose private keys never leave the service and are sealed at rest", async () => {
+    const r = await (await call("/brand/agents", { method: "POST", body: JSON.stringify({ name: "cafe" }) })).json();
+    expect(r.agent.sessionPublicKey).toMatch(/^0x04[0-9a-f]{128}$/);
+    expect(r.agent.sealed).toBeUndefined();
+    const stored = (await agents.get(r.agent.id))!;
+    const selfKey = agents.selfKey(stored);
+    expect(privateKeyToAccount(selfKey).address).toBe(r.agent.selfAddress);
+    expect(readFileSync(join(dir, "state", "state.json"), "utf8")).not.toContain(selfKey.slice(2));
+    const list = await (await call("/brand/agents")).json();
+    expect(list.agents).toHaveLength(1);
+    expect(JSON.stringify(list)).not.toContain(selfKey.slice(2));
+    expect(list.managedNotice).toBe(MANAGED_NOTICE);
+    expect(MANAGED_NOTICE).toMatch(/keys sit on the service/);
+    expect(MANAGED_NOTICE).toMatch(/revoke/);
+  });
+
+  it("another account cannot touch the agent; no login, no list", async () => {
+    const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
+    expect((await call(`/brand/agents/${agent.id}/self`, { method: "POST" }, other)).status).toBe(403);
+    expect((await app().request("/brand/agents")).status).toBe(401);
+  });
+
+  it("Self registration: a linked handoff for the owner as human and the agent's key", async () => {
+    const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
+    const r = await (await call(`/brand/agents/${agent.id}/self`, { method: "POST" })).json();
+    const payload = JSON.parse(Buffer.from(new URL(r.url).searchParams.get("payload")!, "base64url").toString());
+    expect(r.url.startsWith("https://agent-api.self.xyz/cli/register?payload=")).toBe(true);
+    expect(payload).toMatchObject({ version: 1, operation: "register", mode: "linked", chainId: 42220, humanIdentifier: owner.address, endpointType: "celo" });
+    expect(payload.userDefinedData.startsWith("K")).toBe(true);
+    expect(payload.userDefinedData.toLowerCase()).toContain(agent.selfAddress.slice(2).toLowerCase());
+    const s = await (await call(`/brand/agents/${agent.id}/self`)).json();
+    expect(s).toEqual({ verified: true, selfAgentId: "300" });
+  });
+
+  it("links only an ERC-8004 identity the owner holds", async () => {
+    const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
+    expect((await call(`/brand/agents/${agent.id}/erc8004`, { method: "POST", body: JSON.stringify({ agentId: 8 }) })).status).toBe(403);
+    expect((await call(`/brand/agents/${agent.id}/erc8004`, { method: "POST", body: JSON.stringify({ agentId: 7 }) })).status).toBe(200);
+  });
+});
+
+describe("Altana session", () => {
+  const perms = faceprintSessionPermissions({ registry: REGISTRY, token: NET.token.address, capAtomic: 30000n, period: "day" });
+  const permsJson = JSON.parse(JSON.stringify(perms, (_k, v) => (typeof v === "bigint" ? { $bigint: v.toString() } : v)));
+  const grant = (id: string, publicKey: Hex, permissions: unknown = permsJson) =>
+    call(`/brand/agents/${id}/session`, { method: "POST", body: JSON.stringify({ walletAddress: WALLET, publicKey, expiry: 9_999_999_999, permissions, capAtomic: "30000" }) });
+
+  it("allowlist is fixed to USDC.approve + registry.pay", () => {
+    expect(checkGrantedPermissions(perms, REGISTRY, NET.token.address)).toBeUndefined();
+    expect(checkGrantedPermissions({ ...perms, calls: [...perms.calls, { to: NET.token.address, signature: "transfer(address,uint256)" }] }, REGISTRY, NET.token.address)).toMatch(/exactly/);
+    expect(checkGrantedPermissions({ ...perms, calls: [perms.calls[0], { to: NET.token.address, signature: "transfer(address,uint256)" }] }, REGISTRY, NET.token.address)).toMatch(/exactly/);
+  });
+
+  it("records a grant only for the agent's own key, with the fixed allowlist, once it is on the account", async () => {
+    const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
+    expect((await grant(agent.id, `0x04${"11".repeat(64)}`)).status).toBe(400);
+    expect((await grant(agent.id, agent.sessionPublicKey, { calls: [], spend: [] })).status).toBe(400);
+    expect((await grant(agent.id, agent.sessionPublicKey)).status).toBe(409); // not on the account
+    keysOnAccount.add(agent.sessionPublicKey.toLowerCase());
+    expect((await grant(agent.id, agent.sessionPublicKey)).status).toBe(200);
+    const list = await (await call("/brand/agents")).json();
+    expect(list.agents[0].status).toMatchObject({ sessionLive: true, budget: { limit: "30000", spent: "10000" } });
+  });
+
+  it("forgets a session only after the owner revoked it on-chain", async () => {
+    const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
+    keysOnAccount.add(agent.sessionPublicKey.toLowerCase());
+    await grant(agent.id, agent.sessionPublicKey);
+    expect((await call(`/brand/agents/${agent.id}/session`, { method: "DELETE" })).status).toBe(409);
+    keysOnAccount.clear();
+    expect((await call(`/brand/agents/${agent.id}/session?tx=0x01`, { method: "DELETE" })).status).toBe(200);
+    expect((await agents.get(agent.id))!.session).toBeUndefined();
+  });
+
+  it("a render without a session is not attempted", async () => {
+    const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
+    const text = await (await call(`/brand/agents/${agent.id}/render`, { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe" }) })).text();
+    expect(text).toContain("event: done");
+    expect(text).toContain("grant this agent an Altana session first");
+  });
+});
+
+describe("receipts, verify, anon", () => {
+  it("labels receipts: own licence = self-paid, someone else's = paid by brand", async () => {
+    const r = await (await call("/brand/receipts")).json();
+    expect(r.receipts.map((x: { label: string }) => x.label)).toEqual(["paid by brand", "self-paid"]);
+  });
+
+  it("verify finds a receipt by renderHash with the service's label", async () => {
+    await store.set(`receipt:0x${"aa".repeat(32)}`, { label: "paid by brand", renderer: "mock", scheme: "faceprint-escrow" });
+    const r = await (await app().request(`/verify/0x${"aa".repeat(32)}`)).json();
+    expect(r).toMatchObject({ found: true, tagged: true, service: { label: "paid by brand" } });
+    expect((await app().request(`/verify/0x${"ab".repeat(32)}`)).status).toBe(404);
+    expect((await app().request("/verify/nothex")).status).toBe(400);
+  });
+
+  it("anonymous bot is refused before any 402 is issued", async () => {
+    const r = await (await app().request("/anon/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe" }) })).json();
+    expect(r.status).toBe(403);
+    expect(r.paymentRequiredIssued).toBe(false);
+    expect(r.body.error).toBe("unverified_agent");
+    expect(r.steps.at(-1)).toMatchObject({ step: "self", state: "fail" });
+  });
+});

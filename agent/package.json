@@ -19,5 +19,9 @@
   "devDependencies": {
     "tsx": "^4.23.15",
     "@types/node": "22.20.7"
+  },
+  "exports": {
+    "./core": "./src/core.ts",
+    "./cli": "./src/cli.ts"
   }
 }

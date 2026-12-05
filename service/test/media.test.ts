@@ -82,7 +82,8 @@ describe("media vault", () => {
     const item = await vault.put(7n, PNG, "image/png");
     const link = await vault.link(7n, item.id);
     expect(await vault.resolveLink(link)).toBeTruthy();
-    expect(await vault.purge(7n, "revoked")).toEqual({ deleted: 1 });
+    expect(await vault.purge(7n, "revoked")).toEqual({ deleted: 1, totalDeleted: 1 });
+    expect(await vault.purge(7n, "again")).toEqual({ deleted: 0, totalDeleted: 1 });
     expect(existsSync(join(dir, "media", "7"))).toBe(false);
     expect(await vault.resolveLink(link)).toBeUndefined();
     expect(await vault.list(7n)).toEqual([]);

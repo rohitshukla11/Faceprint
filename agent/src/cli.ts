@@ -14,26 +14,22 @@
  * Never prints keys.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
-import type { PaymentPayload, PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import { SelfAgent } from "@selfxyz/agent-sdk";
-import { x402Client } from "@x402/core/client";
-import { registerExactEvmScheme } from "@x402/evm/exact/client";
-import { BuilderCodeClientExtension } from "@x402/extensions/builder-code";
 import { privateKeyToAccount } from "viem/accounts";
-import { encodeFunctionData, erc20Abi, type Address, type Hex } from "viem";
-import { chainName, faceprintRegistryAbi, type ChainName } from "@faceprint/chain";
-import { altanaClient, altanaErrorOf, executeAsSession, sessionFromStored, type StoredSession } from "@faceprint/chain/altana";
+import type { Hex } from "viem";
+import { chainName, type ChainName } from "@faceprint/chain";
+import { sessionFromStored, type StoredSession } from "@faceprint/chain/altana";
+import { runRender, type CoreResult, type Payment } from "./core.js";
 
 const ROOT = new URL("../../", import.meta.url);
-export const ESCROW_SCHEME = "faceprint-escrow";
+export { ESCROW_SCHEME } from "./core.js";
 
 export type RenderArgs = {
   as: "cafe" | "anon"; licence: string; format: string; prompt: string; url: string; out?: string; quiet?: boolean;
   /** escrow (default): Altana session pays FaceprintRegistry.pay. exact: standard x402 from a plain wallet (the agent's Self key). */
   pay?: "escrow" | "exact";
 };
-export type RenderResult = { status: number; body: any; step: "request" | "pay" | "retry"; payTx?: Hex; paymentRequiredIssued?: boolean };
+export type RenderResult = CoreResult;
 
 export function loadAgentEnv(): ChainName {
   const name = chainName();
@@ -77,72 +73,22 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
   const name = loadAgentEnv();
   const d = deployments(name);
   const log = (...m: unknown[]) => { if (!a.quiet) console.log(...m); };
-  const body = JSON.stringify({ licenceId: Number(a.licence), format: a.format, prompt: a.prompt });
   const endpoint = new URL("/render", a.url).toString();
   const self = a.as === "cafe" ? selfAgentFor() : undefined;
-  const erc8004Id = d.agents?.[a.as === "cafe" ? "cafe-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
-
-  const post = async (extra: Record<string, string> = {}) => {
-    const headers: Record<string, string> = { "content-type": "application/json", ...extra };
-    if (erc8004Id !== undefined) headers["x-faceprint-agent-id"] = String(erc8004Id);
-    if (self) Object.assign(headers, await self.signRequest("POST", endpoint, body)); // fresh signature per request
-    return fetch(endpoint, { method: "POST", headers, body });
-  };
-  const done = async (res: Response, step: RenderResult["step"], payTx?: Hex): Promise<RenderResult> => {
-    const out = await res.json().catch(() => ({}));
-    if (res.ok && a.out && out.image) writeFileSync(a.out, Buffer.from(out.image.base64, "base64"));
-    const pr = res.headers.get("PAYMENT-RESPONSE");
-    if (pr) out.paymentResponse = decodePaymentResponseHeader(pr);
-    return { status: res.status, body: out, step, payTx };
-  };
-
+  const erc8004AgentId = d.agents?.[a.as === "cafe" ? "cafe-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
+  // the anon bot has no Self ID and is refused before any 402, so it never pays
+  const pay: Payment = a.as === "anon"
+    ? { kind: "none" }
+    : a.pay === "exact"
+      ? { kind: "exact", account: privateKeyToAccount(selfKey()), attributionCode: process.env.ATTRIBUTION_CODE }
+      : { kind: "escrow", chain: name, registry: d.registry.address, session: altanaSession(name) };
   log(`→ ${a.as} POST ${endpoint} licence #${a.licence} ${a.format}${self ? ` (Self agent ${self.address} on ${selfChain()})` : " (no Self)"}`);
-  const first = await post();
-  if (first.status !== 402) return { ...(await done(first, "request")), paymentRequiredIssued: first.headers.has("PAYMENT-REQUIRED") };
-
-  const required = decodePaymentRequiredHeader(first.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired;
-  if (a.pay === "exact") {
-    // standard x402 v2 "exact": an EIP-3009 USDC authorization signed by a plain wallet (the agent's
-    // Self key on this chain); the facilitator settles it, then the service pays the creator.
-    const exact = required.accepts.find((x) => x.scheme === "exact") as PaymentRequirements | undefined;
-    if (!exact) return { status: 402, step: "request", body: { error: "no_exact_offer", accepts: required.accepts.map((x) => x.scheme) } };
-    const signer = privateKeyToAccount(selfKey());
-    const client = new x402Client((_v, reqs) => reqs.find((r) => r.scheme === "exact") ?? reqs[0]!);
-    registerExactEvmScheme(client, { signer, networks: [exact.network] });
-    // echo the service's builder code (a) and attach ours (s) so a facilitator that supports
-    // ERC-8021 builder codes can tag the settlement tx
-    const code = process.env.ATTRIBUTION_CODE;
-    if (code) client.registerExtension(new BuilderCodeClientExtension(code));
-    const payload = await client.createPaymentPayload({ ...required, accepts: [exact] });
-    log(`← 402: exact ${exact.amount} atomic ${exact.asset} to ${exact.payTo}; signed EIP-3009 authorization from ${signer.address}`);
-    return done(await post({ "PAYMENT-SIGNATURE": encodePaymentSignatureHeader(payload) }), "retry");
-  }
-  const escrow = required.accepts.find((x) => x.scheme === ESCROW_SCHEME) as PaymentRequirements | undefined;
-  if (!escrow) return { status: 402, step: "request", body: { error: "no_escrow_offer", accepts: required.accepts.map((x) => x.scheme) } };
-  const { jobId, licenceId, format, registry, expiresAt } = escrow.extra as { jobId: Hex; licenceId: string; format: number; registry: Address; expiresAt: number };
-  if (registry.toLowerCase() !== String(d.registry.address).toLowerCase()) throw new Error(`402 names registry ${registry}, expected ${d.registry.address}`);
-  const amount = BigInt(escrow.amount);
-  log(`← 402: escrow job ${jobId.slice(0, 10)}… ${amount} atomic ${escrow.asset} by ${new Date(expiresAt * 1000).toISOString()}`);
-
-  // pay from the account's Altana wallet with the agent's session key (allowlist + daily cap enforced on-chain)
-  const session = altanaSession(name);
-  const calls = [
-    { to: escrow.asset as Address, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [registry, amount] }) },
-    { to: registry, data: encodeFunctionData({ abi: faceprintRegistryAbi, functionName: "pay", args: [BigInt(licenceId), jobId, amount, format] }) },
-  ];
-  let payTx: Hex | undefined;
-  try {
-    const x = await executeAsSession(altanaClient(name), session, calls);
-    payTx = x.transactionHash as Hex | undefined;
-    if (x.status !== "CONFIRMED" || !payTx) return { status: 0, step: "pay", body: { error: "pay_not_confirmed", status: x.status }, payTx };
-  } catch (e) {
-    const err = altanaErrorOf(e);
-    return { status: 0, step: "pay", body: { error: "pay_blocked", code: err?.code, statement: err?.statement ?? (e as Error).message.slice(0, 300) } };
-  }
-  log(`  paid from Altana wallet ${session.walletAddress}: ${payTx}`);
-
-  const header = encodePaymentSignatureHeader({ x402Version: 2, accepted: escrow, payload: { jobId, txHash: payTx } } as PaymentPayload);
-  return done(await post({ "PAYMENT-SIGNATURE": header }), "retry", payTx);
+  const r = await runRender({
+    endpoint, licenceId: a.licence, format: a.format, prompt: a.prompt, self, erc8004AgentId, pay,
+    onStep: (s) => log(`  ${s.state === "fail" ? "✗" : s.state === "ok" ? "✓" : "…"} ${s.step}: ${s.detail}`),
+  });
+  if (r.status === 200 && a.out && r.body?.image) writeFileSync(a.out, Buffer.from(r.body.image.base64, "base64"));
+  return r;
 }
 
 function parseArgs(argv: string[]): RenderArgs {
