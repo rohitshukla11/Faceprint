@@ -166,7 +166,8 @@ constant.
 
 **Verifier side (the render service).**
 - Build it with `SelfAgentVerifier.create().network("mainnet").requireAge(18)
-  .requireOFAC().sybilLimit(n).build()`.
+  .sybilLimit(10).includeCredentials().build()`.
+    **Not `.requireOFAC()`:** see "Self on mainnet: document types" below.
 - Then use it one of two ways:
   - `verifier.verify({ signature, timestamp, method, url, body })`, which
     returns `{ valid, agentAddress, agentId, agentCount, nullifier, error,
@@ -435,3 +436,66 @@ and padded. A naive end-of-input parser misses it.
 - Both kinds are checked with `verifyTx`.
 - Altana calls are confined to `packages/chain/src/altana.ts`, and
   `scripts/check-tags.sh` enforces this.
+
+## Self on mainnet: document types (Aadhaar)
+
+Checked 5 Dec 2026 against docs, SDK 0.3.1, Self contract source on GitHub,
+and read-only mainnet calls.
+
+**Mainnet registration accepts Aadhaar, but not through the mAadhaar QR.**
+- **Contracts.** The Self Hub knows four document types: `E_PASSPORT=1`,
+  `EU_ID_CARD=2`, `AADHAAR=3` and `KYC=4` (`AttestationId.sol`). The
+  Agent ID registry has no document check of its own.
+- **The only gate.** `SelfReputationRegistry` requires a weight per document
+  type. On mainnet those are: passport-nfc 100, id-card-nfc 100, aadhaar 80,
+  kyc-sumsub 50 (https://docs.self.xyz/docs/agent-id/smart-contracts/).
+- **Already used on mainnet.** 18 Aadhaar-backed agents were registered
+  between Feb and Dec 2026.
+- **The Agent ID docs say "passports and ID cards" only.** The contracts are
+  broader.
+- **How Aadhaar is entered.** Only the **unmasked e-Aadhaar PDF** works. Get
+  it from the UIDAI Aadhaar app or myaadhaar.uidai.gov.in. The QR upload and
+  the old mAadhaar app are no longer supported
+  (https://docs.self.xyz/docs/self-enterprise/reference/document-specifications/aadhaar/).
+  One older page (supported-documents) still mentions the QR.
+
+**No restriction by document type, at registration or in the verifier.**
+- **Registration.** The six configs are just age (0/18/21) × OFAC on/off
+  (https://docs.self.xyz/docs/agent-id/registration-modes/), and there is
+  no document picker.
+- **Verifier.** `SelfAgentVerifier` has no document-type option, and
+  `VerificationResult` carries no `attestationId`.
+- **If we ever need the document type.**
+  - Read it from the reputation registry: `getSummary(agentId,
+    [registry], "proof-of-human", "aadhaar")`.
+  - Cheaper heuristic: `credentials.expiryDate === "UNAVAILABLE"`.
+  - Never infer it from `issuingState` or `nationality`.
+
+**Caveats that change our verifier plan.**
+- **`.requireOFAC()` always rejects Aadhaar, EU ID and KYC holders.**
+  - The SDK checks only `ofac[0]` (passport-number OFAC).
+  - For those documents the Hub stores `ofac = [false, nameDob, nameYob]`.
+  - Docs list this as a known limitation.
+- **Credential checks fail open.** If the credentials RPC read fails, the
+  SDK skips the age, OFAC and nationality checks. The skip happens in
+  `SelfAgentVerifier.js` (the "skipped if credentials could not be read"
+  branch).
+- **Age works.** Aadhaar `olderThan = 18` passes `.requireAge(18)`.
+- **Nationality.** Aadhaar always writes `nationality = "IND"` publicly.
+  Proof expiry is registration + 365 days.
+- **Weaker sybil resistance.** Aadhaar nullifiers mix name, DOB and gender.
+  So a passport and an Aadhaar for the same person give two different
+  nullifiers.
+
+**Decision for Faceprint (both the service agent and café owners).**
+- **Register** with `{ minimumAge: 18, ofac: true }` (config 4). Per Hub
+  source, Aadhaar passes it when the name+DOB/YOB OFAC checks are clean.
+  - No Aadhaar agent on config 4 was found on mainnet yet. Fallback:
+    `{ minimumAge: 18 }` (config 1), which is proven for Aadhaar.
+- **Verify** with `requireAge(18)`, `includeCredentials()`, the default
+  `requireSelfProvider`, `sybilLimit(10)`, and **no** `requireOFAC()`.
+  After `verify()`, our own code:
+  - rejects when `credentials` is missing (closes the fail-open gap);
+  - requires `olderThan >= 18`;
+  - requires `ofac[1] && ofac[2]`. That holds for passports and for
+    Aadhaar/EU ID/KYC registered with OFAC on.
