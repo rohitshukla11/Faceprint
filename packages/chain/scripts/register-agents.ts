@@ -5,7 +5,7 @@
  *
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain agents:register                 # dry run
  *   … agents:register -- --send            # register agents not yet in deployments/*.json
- *   … agents:register -- --link            # setAgentURI with canonical + Self cross-links
+ *   … agents:register -- --link [--send]   # setAgentURI with canonical + Self cross-links (dry run without --send)
  *   … agents:register -- --only=anon-bot   # restrict to some agents (comma list)
  *   … agents:register -- --adopt [--send]  # move an agent from a retired owner key to the user's account
  *   … agents:register -- --set-wallet [--send]  # setAgentWallet to the Altana wallet (signed by it)
@@ -102,7 +102,9 @@ function crossLinks(a: AgentDef): AgentRegistration[] {
   const rec = d.agents[a.id] ?? {};
   const links: AgentRegistration[] = [];
   if (rec.erc8004AgentId) links.push({ agentId: Number(rec.erc8004AgentId), agentRegistry: caip10(net.chainId, net.erc8004.identity) });
-  if (rec.selfAgentId) links.push({ agentId: Number(rec.selfAgentId), agentRegistry: caip10(net.chainId, net.self.registry) });
+  // the Self Agent ID may live on another chain than the payments (SELF_CHAIN: mainnet by default)
+  const selfNet = NETWORKS[(rec.selfChain as ChainName | undefined) ?? name];
+  if (rec.selfAgentId) links.push({ agentId: Number(rec.selfAgentId), agentRegistry: caip10(selfNet.chainId, selfNet.self.registry) });
   return links;
 }
 
@@ -176,7 +178,7 @@ for (const a of agents) {
     uriBytes: uri.length, estimatedGas: gas.toString(), celoAtMaxFee: formatEther(celo), ownerBalance: formatEther(bal),
     links: isLink ? crossLinks(a) : undefined,
   }));
-  if (mode === "dry-run") continue;
+  if (mode === "dry-run" || (isLink && !send)) continue; // --link alone is a dry run, like --adopt and --set-wallet
   if (bal < celo) throw new Error(`${a.id} owner ${owner} needs ~${formatEther(celo)} CELO`);
 
   const wallet = walletFromEnv(a.keyVar, name);
@@ -193,4 +195,4 @@ for (const a of agents) {
   }
   writeDeployments(name, d);
 }
-console.log(`total CELO at max fee: ${formatEther(totalCelo)} (${mode})`);
+console.log(`total CELO at max fee: ${formatEther(totalCelo)} (${mode}${mode === "link" && !send ? ", dry run: add --send" : ""})`);

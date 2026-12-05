@@ -45,7 +45,24 @@
       "previousOwner": "0x6D9e963A42c719D42794fd07edb7196992277fC3",
       "adoptTx": "0x054d5f0bea8fa6d08837f9c4fe201157d19a1b1af08fb737c0aee4a4955f38c5",
       "agentWallet": "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC",
-      "setWalletTx": "0x5892488fe460abc2a0430c7012155c88ffc890924f7ef55eca14cac838ffdd3c"
+      "setWalletTx": "0x5892488fe460abc2a0430c7012155c88ffc890924f7ef55eca14cac838ffdd3c",
+      "selfChain": "celo",
+      "selfAgentId": "269",
+      "selfRegistry": "0xaC3DF9ABf80d0F5c020C06B04Cced27763355944",
+      "selfAgentKey": "0x8d6D833d838875629b8668Afbc4116cC046Be602",
+      "selfHuman": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "selfNote": "Self Agent ID on Celo mainnet (real document); payments on Sepolia",
+      "linkTx": "0x954379c7a8b099e6fa5959c93ddc094d4ff57ade4d09560b5113bfe90a1bb812",
+      "registrations": [
+        {
+          "agentId": 1231,
+          "agentRegistry": "eip155:11142220:0x8004A818BFB912233c491871b3d84c89A494BD9e"
+        },
+        {
+          "agentId": 269,
+          "agentRegistry": "eip155:42220:0xaC3DF9ABf80d0F5c020C06B04Cced27763355944"
+        }
+      ]
     },
     "anon-bot": {
       "owner": "0x5EB7f15720C93D94F55E54dd4841e88c8F1A82Fc",
@@ -95,6 +112,17 @@
       "formats": 7,
       "expiry": "1797065192",
       "tx": "0xc08538e820a9f88122417f79fde11ac026958fb3ee2a5bbcd7abb234ff05befc",
+      "synthetic": true
+    },
+    {
+      "id": "2",
+      "registry": "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a",
+      "creator": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "priceAtomic": "20000",
+      "cap": 10,
+      "formats": 7,
+      "expiry": "1797098047",
+      "tx": "0x53d00e879ed322c2335e27e471b75bed7f7b3716a0ed7f49b41402930e40141b",
       "synthetic": true
     }
   ]
