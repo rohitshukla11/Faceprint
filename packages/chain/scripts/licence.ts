@@ -6,11 +6,15 @@
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain licence -- register --price=20000 --cap=10 --formats=7 --days=7   # dry run
  *   … licence -- register … --send
  *   … licence -- revoke --id=1 [--send]
+ * Do-not list: --dnl-categories=politics,alcohol,gambling,minors (default) and
+ * --dnl-keywords="energy drink,rival brand"; stored on-chain as a data: URI with
+ * its keccak256, which the render service checks before matching prompts.
  *
  * Synthetic faces only: the do-not list and URI here describe a synthetic persona.
  */
-import { encodeFunctionData, formatEther, keccak256, parseEventLogs, toHex } from "viem";
+import { encodeFunctionData, formatEther, parseEventLogs } from "viem";
 import { publicClientFor, walletFromEnv } from "../src/chains.js";
+import { DNL_CATEGORIES, encodeDoNotList } from "../src/dnl.js";
 import { NETWORKS } from "../src/networks.js";
 import { faceprintRegistryAbi } from "../src/registry.js";
 import { tagData, writeTagged } from "../src/tagged.js";
@@ -34,10 +38,14 @@ if (cmd === "register") {
   const cap = Number(arg("cap", "10"));
   const formats = Number(arg("formats", "7"));
   const expiry = BigInt(Math.floor(Date.now() / 1000) + Number(arg("days", "7")) * 86400);
-  const dnl = arg("dnl", "Synthetic test persona. Do not use for: politics, alcohol, gambling, minors.")!;
-  const args = [net.token.address, price, cap, formats, keccak256(toHex(dnl)), "data:text/plain,synthetic-do-not-list", expiry] as const;
+  const split = (v?: string) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const categories = split(arg("dnl-categories", "politics,alcohol,gambling,minors"));
+  const bad = categories.filter((c) => !(c in DNL_CATEGORIES));
+  if (bad.length) throw new Error(`unknown do-not-list categories: ${bad.join(",")} (known: ${Object.keys(DNL_CATEGORIES).join(",")})`);
+  const dnl = encodeDoNotList({ categories: categories as (keyof typeof DNL_CATEGORIES)[], keywords: split(arg("dnl-keywords")) });
+  const args = [net.token.address, price, cap, formats, dnl.hash, dnl.uri, expiry] as const;
   const gas = await pub.estimateGas({ account: user, to: registry, data: tagData(encodeFunctionData({ abi: faceprintRegistryAbi, functionName: "registerLicence", args })) });
-  console.log(JSON.stringify({ cmd, creator: user, registry, token: `${net.token.symbol} ${net.token.address}`, priceAtomic: price.toString(), cap, formats, expiry: expiry.toString(),
+  console.log(JSON.stringify({ cmd, creator: user, registry, token: `${net.token.symbol} ${net.token.address}`, priceAtomic: price.toString(), cap, formats, expiry: expiry.toString(), doNotList: dnl.json, doNotListHash: dnl.hash,
     celoAtMaxFee: formatEther(gas * fees.maxFeePerGas!) }));
   if (!send) { console.log("Dry run. Re-run with --send."); process.exit(0); }
   const hash = await writeTagged(walletFromEnv("USER_PRIVATE_KEY", name), { address: registry, abi: faceprintRegistryAbi, functionName: "registerLicence", args });
