@@ -17,6 +17,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { PaymentPayload, PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import { SelfAgent } from "@selfxyz/agent-sdk";
+import { x402Client } from "@x402/core/client";
+import { registerExactEvmScheme } from "@x402/evm/exact/client";
+import { BuilderCodeClientExtension } from "@x402/extensions/builder-code";
+import { privateKeyToAccount } from "viem/accounts";
 import { encodeFunctionData, erc20Abi, type Address, type Hex } from "viem";
 import { chainName, faceprintRegistryAbi, type ChainName } from "@faceprint/chain";
 import { altanaClient, altanaErrorOf, executeAsSession, sessionFromStored, type StoredSession } from "@faceprint/chain/altana";
@@ -24,8 +28,12 @@ import { altanaClient, altanaErrorOf, executeAsSession, sessionFromStored, type 
 const ROOT = new URL("../../", import.meta.url);
 export const ESCROW_SCHEME = "faceprint-escrow";
 
-export type RenderArgs = { as: "cafe" | "anon"; licence: string; format: string; prompt: string; url: string; out?: string; quiet?: boolean };
-export type RenderResult = { status: number; body: any; step: "request" | "pay" | "retry"; payTx?: Hex };
+export type RenderArgs = {
+  as: "cafe" | "anon"; licence: string; format: string; prompt: string; url: string; out?: string; quiet?: boolean;
+  /** escrow (default): Altana session pays FaceprintRegistry.pay. exact: standard x402 from a plain wallet (the agent's Self key). */
+  pay?: "escrow" | "exact";
+};
+export type RenderResult = { status: number; body: any; step: "request" | "pay" | "retry"; payTx?: Hex; paymentRequiredIssued?: boolean };
 
 export function loadAgentEnv(): ChainName {
   const name = chainName();
@@ -42,13 +50,16 @@ const deployments = (name: ChainName) => json(new URL(`deployments/${name === "c
 export const selfChain = (): ChainName => ((process.env.SELF_CHAIN ?? "celo") === "celoSepolia" ? "celoSepolia" : "celo");
 export const selfSessionFile = (c: ChainName = selfChain()) => `.self/cafe-agent${c === "celo" ? ".mainnet" : ""}.session.json`;
 
-function selfAgentFor(): SelfAgent {
+function selfKey(): Hex {
   const c = selfChain();
   const p = new URL(selfSessionFile(c), ROOT);
   if (!existsSync(p)) throw new Error(`no ${selfSessionFile(c)}: register the cafe agent with Self on ${c} first`);
-  const privateKey = json(p).secrets?.agentPrivateKey as string | undefined;
+  const privateKey = json(p).secrets?.agentPrivateKey as Hex | undefined;
   if (!privateKey) throw new Error("cafe Self session has no agent key");
-  return new SelfAgent({ privateKey, network: c === "celo" ? "mainnet" : "testnet" });
+  return privateKey;
+}
+function selfAgentFor(): SelfAgent {
+  return new SelfAgent({ privateKey: selfKey(), network: selfChain() === "celo" ? "mainnet" : "testnet" });
 }
 
 function altanaSession(name: ChainName) {
@@ -87,9 +98,25 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
 
   log(`→ ${a.as} POST ${endpoint} licence #${a.licence} ${a.format}${self ? ` (Self agent ${self.address} on ${selfChain()})` : " (no Self)"}`);
   const first = await post();
-  if (first.status !== 402) return done(first, "request");
+  if (first.status !== 402) return { ...(await done(first, "request")), paymentRequiredIssued: first.headers.has("PAYMENT-REQUIRED") };
 
   const required = decodePaymentRequiredHeader(first.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired;
+  if (a.pay === "exact") {
+    // standard x402 v2 "exact": an EIP-3009 USDC authorization signed by a plain wallet (the agent's
+    // Self key on this chain); the facilitator settles it, then the service pays the creator.
+    const exact = required.accepts.find((x) => x.scheme === "exact") as PaymentRequirements | undefined;
+    if (!exact) return { status: 402, step: "request", body: { error: "no_exact_offer", accepts: required.accepts.map((x) => x.scheme) } };
+    const signer = privateKeyToAccount(selfKey());
+    const client = new x402Client((_v, reqs) => reqs.find((r) => r.scheme === "exact") ?? reqs[0]!);
+    registerExactEvmScheme(client, { signer, networks: [exact.network] });
+    // echo the service's builder code (a) and attach ours (s) so a facilitator that supports
+    // ERC-8021 builder codes can tag the settlement tx
+    const code = process.env.ATTRIBUTION_CODE;
+    if (code) client.registerExtension(new BuilderCodeClientExtension(code));
+    const payload = await client.createPaymentPayload({ ...required, accepts: [exact] });
+    log(`← 402: exact ${exact.amount} atomic ${exact.asset} to ${exact.payTo}; signed EIP-3009 authorization from ${signer.address}`);
+    return done(await post({ "PAYMENT-SIGNATURE": encodePaymentSignatureHeader(payload) }), "retry");
+  }
   const escrow = required.accepts.find((x) => x.scheme === ESCROW_SCHEME) as PaymentRequirements | undefined;
   if (!escrow) return { status: 402, step: "request", body: { error: "no_escrow_offer", accepts: required.accepts.map((x) => x.scheme) } };
   const { jobId, licenceId, format, registry, expiresAt } = escrow.extra as { jobId: Hex; licenceId: string; format: number; registry: Address; expiresAt: number };
@@ -124,7 +151,9 @@ function parseArgs(argv: string[]): RenderArgs {
   if (as !== "cafe" && as !== "anon") throw new Error("--as cafe|anon");
   const licence = get("licence"), format = get("format") ?? "9:16", prompt = get("prompt");
   if (!licence || !prompt) throw new Error('usage: render --as cafe|anon --licence N --format 9:16 --prompt "…" [--url] [--out]');
-  return { as, licence, format, prompt, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out") };
+  const pay = get("pay") ?? "escrow";
+  if (pay !== "escrow" && pay !== "exact") throw new Error("--pay escrow|exact");
+  return { as, licence, format, prompt, pay, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out") };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

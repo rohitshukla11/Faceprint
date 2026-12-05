@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { encodeDoNotList, FORMAT, NETWORKS } from "@faceprint/chain";
-import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { PaymentPayload, PaymentRequired, PaymentRequirements } from "@x402/core/types";
 import type { Address, Hash, Hex } from "viem";
 import { createApp, ESCROW_SCHEME, type Facilitator } from "../src/app.js";
@@ -273,6 +273,7 @@ describe("exact (x402 facilitator)", () => {
     expect(res.status).toBe(200);
     const j = await res.json();
     expect(j.receipt).toMatchObject({ scheme: "exact", paymentTx: TX, txHash: SETTLE_TX, payer: ALTANA });
+    expect(decodePaymentResponseHeader(res.headers.get("PAYMENT-RESPONSE")!).transaction).toBe(TX);
     expect(chain.direct).toHaveLength(1);
   });
 

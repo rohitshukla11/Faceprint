@@ -248,7 +248,8 @@ export function createApp(deps: Deps) {
       selfAgentId: agent.selfAgentId, erc8004AgentId, renderer: image.renderer,
     };
     await store.log("renders", json(receipt)).catch(() => {});
-    c.header("PAYMENT-RESPONSE", encodePaymentResponseHeader({ success: true, transaction: txHash, network, payer: pay.payer }));
+    // x402: the transaction that settled the payment (facilitator for exact; registry settle for escrow)
+    c.header("PAYMENT-RESPONSE", encodePaymentResponseHeader({ success: true, transaction: paymentTx ?? txHash, network, payer: pay.payer }));
     return c.json(json({ image: { mime: image.mime, base64: Buffer.from(image.bytes).toString("base64") }, receipt }));
   });
 

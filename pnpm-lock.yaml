@@ -190,6 +190,12 @@ importers:
       '@x402/core':
         specifier: 2.33.0
         version: 2.33.0
+      '@x402/evm':
+        specifier: 2.33.0
+        version: 2.33.0(typescript@5.9.3)
+      '@x402/extensions':
+        specifier: 2.33.0
+        version: 2.33.0(ethers@6.17.0)(typescript@5.9.3)
       viem:
         specifier: 2.58.10
         version: 2.58.10(typescript@5.9.3)(zod@4.6.7)

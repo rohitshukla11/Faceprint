@@ -10,7 +10,8 @@
     "check:tags": "bash scripts/check-tags.sh",
     "test": "pnpm check:tags && pnpm -r --workspace-concurrency=1 test",
     "typecheck": "pnpm -r typecheck",
-    "demo:sepolia": "tsx scripts/demo-sepolia.ts"
+    "demo:sepolia": "tsx scripts/demo-sepolia.ts",
+    "exact:sepolia": "tsx scripts/exact-sepolia.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
