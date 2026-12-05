@@ -40,3 +40,32 @@ submits `transferWithAuthorization` with no ERC-8021 suffix
 its `/supported` lists only `eip2612GasSponsoring` and `payment-identifier`
 extensions. Every tx Faceprint itself sends (here `settleDirect`) is tagged. Worth
 raising with the Celo x402 team.
+
+## C. Real images: pipeline proven with a placeholder face; Gemini waits for an API key
+
+Built and tested (`service/src/media.ts`, `mediaRoutes.ts`, `renderer.ts`; 62 service tests):
+reference photos are uploaded only with the creator's wallet signature over the
+plain-English terms, stored AES-256-GCM-encrypted outside the repo
+(`~/.faceprint/media/<chain>`), shown only through private 5-minute links,
+and **deleted on revoke** (dashboard call after the revoke tx, any render refused
+as revoked, and a 20-second watcher), which also kills every link handed out.
+`GeminiRenderer` sends the licence's reference photo, asks for a synthetic adult,
+enforces the persisted 20-image / $1-a-day cap, and measures cost per image from
+token usage. Script: `pnpm real:sepolia -- --send [--mock-face]`.
+
+Sepolia run with `--mock-face` (a flat placeholder PNG, no face, no model call):
+
+| Step | Result | Evidence |
+|---|---|---|
+| creator-test registers licence #5 (0.01 USDC, 9:16 only) | ok, tagged | licence #5 |
+| Creator sees the terms in plain English and signs consent over terms + image hash | upload accepted, stored encrypted | consent log |
+| Cafe agent pays (exact) and gets a 9:16 render with the reference on file | 200, label **paid by brand** | [settle](https://celo-sepolia.blockscout.com/tx/0xaca5df80d9c747d43b7fc67b116a8fc56429e2fc41a0a55bc86a59fb33bd177b) |
+| Private preview link before revoke | 200, `cache-control: private, no-store` | |
+| creator-test revokes; cafe agent asks again | 403 `revoked`; reference photo **deleted** (purge log: licence 5, 1 file); media folder empty | [revoke](https://celo-sepolia.blockscout.com/tx/0x75b9f087bb41f01adb501711846de76a8d21b4e6fc048262e4dccc2ff2a6f860) |
+
+In this run the dashboard-style purge call came a moment before the RPC node saw
+the revoke and answered 409; the refused render purged instead. The endpoint now
+re-reads for up to 9 s before giving up.
+
+**Pending:** the real run (Gemini synthetic reference face → one 9:16 cafe ad, cost
+per image printed) needs `GEMINI_API_KEY` in `.env`.

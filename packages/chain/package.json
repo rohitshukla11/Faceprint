@@ -11,7 +11,8 @@
     "./altana": "./src/altana.ts",
     "./erc8004": "./src/erc8004.ts",
     "./networks": "./src/networks.ts",
-    "./dnl": "./src/dnl.ts"
+    "./dnl": "./src/dnl.ts",
+    "./consent": "./src/consent.ts"
   },
   "scripts": {
     "test": "vitest run",

@@ -60,7 +60,12 @@ export class ViemServiceChain implements ServiceChain {
     return Number(await this.pub.readContract({ address: this.registry, abi: faceprintRegistryAbi, functionName: "renderStatus", args: [licenceId, format] }));
   }
   async getLicence(licenceId: bigint): Promise<LicenceView> {
-    const l = await this.pub.readContract({ address: this.registry, abi: faceprintRegistryAbi, functionName: "getLicence", args: [licenceId] });
+    // a licence registered a moment ago may not be on this RPC node yet: retry a revert a few times
+    let l;
+    for (let i = 0; ; i++) {
+      try { l = await this.pub.readContract({ address: this.registry, abi: faceprintRegistryAbi, functionName: "getLicence", args: [licenceId] }); break; }
+      catch (e) { if (i >= 3) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+    }
     return { ...l, formats: Number(l.formats), renderCap: Number(l.renderCap), renderCount: Number(l.renderCount), reserved: Number(l.reserved) };
   }
   async erc8004Owner(agentId: bigint) {

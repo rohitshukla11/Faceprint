@@ -64,32 +64,56 @@ describe("renderers", () => {
     expect(new TextDecoder().decode(a.bytes)).toContain("SYNTHETIC");
   });
 
+  const geminiOk = (usage = { promptTokenCount: 300, candidatesTokenCount: 1290 }) =>
+    vi.fn(async (_u: string, _init?: RequestInit) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "AA==" } }] } }], usageMetadata: usage })));
+  const quiet = () => {};
+
   it("real renderer refuses caps above 20 images or $1 a day", () => {
     const store = new FileStore(mkdtempSync(join(tmpdir(), "fp-")));
-    expect(() => new GeminiRenderer("k", store, { maxImagesPerDay: 21, maxUsdMicrosPerDay: 1_000_000, usdMicrosPerImage: 1 })).toThrow();
-    expect(() => new GeminiRenderer("k", store, { maxImagesPerDay: 20, maxUsdMicrosPerDay: 1_000_001, usdMicrosPerImage: 1 })).toThrow();
+    expect(() => new GeminiRenderer("k", store, { maxImagesPerDay: 21, maxUsdMicrosPerDay: 1_000_000 })).toThrow();
+    expect(() => new GeminiRenderer("k", store, { maxImagesPerDay: 20, maxUsdMicrosPerDay: 1_000_001 })).toThrow();
   });
 
-  it("real renderer stops at the persisted daily cap without calling the API", async () => {
+  it("real renderer stops at the persisted daily image cap without calling the API", async () => {
     const dir = mkdtempSync(join(tmpdir(), "fp-"));
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "AA==" } }] } }] })));
+    const fetchMock = geminiOk();
     vi.stubGlobal("fetch", fetchMock);
-    const caps = { maxImagesPerDay: 2, maxUsdMicrosPerDay: 1_000_000, usdMicrosPerImage: 39_000 };
-    const r = new GeminiRenderer("k", new FileStore(dir), caps);
+    const caps = { maxImagesPerDay: 2, maxUsdMicrosPerDay: 1_000_000 };
+    const r = new GeminiRenderer("k", new FileStore(dir), caps, undefined, undefined, quiet);
     await r.render({ licenceId: 1n, format: "1:1", prompt: "x" });
     await r.render({ licenceId: 1n, format: "1:1", prompt: "x" });
     await expect(r.render({ licenceId: 1n, format: "1:1", prompt: "x" })).rejects.toBeInstanceOf(RenderCapError);
     // a restart reads the same counters
-    await expect(new GeminiRenderer("k", new FileStore(dir), caps).render({ licenceId: 1n, format: "1:1", prompt: "x" })).rejects.toBeInstanceOf(RenderCapError);
+    await expect(new GeminiRenderer("k", new FileStore(dir), caps, undefined, undefined, quiet).render({ licenceId: 1n, format: "1:1", prompt: "x" })).rejects.toBeInstanceOf(RenderCapError);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("real renderer stops at the dollar cap", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "AA==" } }] } }] }))));
-    const r = new GeminiRenderer("k", new FileStore(mkdtempSync(join(tmpdir(), "fp-"))), { maxImagesPerDay: 20, maxUsdMicrosPerDay: 100_000, usdMicrosPerImage: 39_000 });
+  it("measures cost per image from token usage and corrects the reservation", async () => {
+    vi.stubGlobal("fetch", geminiOk({ promptTokenCount: 1000, candidatesTokenCount: 1290 }));
+    const r = new GeminiRenderer("k", new FileStore(mkdtempSync(join(tmpdir(), "fp-"))), { maxImagesPerDay: 20, maxUsdMicrosPerDay: 1_000_000 }, undefined, undefined, quiet);
+    const out = await r.render({ licenceId: 1n, format: "9:16", prompt: "x" });
+    expect(out.costUsdMicros).toBe(300 + 38_700); // 1000 × $0.30/M + 1290 × $30/M
+    expect(await r.spentToday()).toEqual({ images: 1, usdMicros: 39_000 });
+  });
+
+  it("stops at the dollar cap", async () => {
+    vi.stubGlobal("fetch", geminiOk());
+    const r = new GeminiRenderer("k", new FileStore(mkdtempSync(join(tmpdir(), "fp-"))), { maxImagesPerDay: 20, maxUsdMicrosPerDay: 100_000 }, undefined, undefined, quiet);
     await r.render({ licenceId: 1n, format: "1:1", prompt: "x" });
+    // 39k spent; next reservation (60k) still fits under 100k, the one after does not
     await r.render({ licenceId: 1n, format: "1:1", prompt: "x" });
     await expect(r.render({ licenceId: 1n, format: "1:1", prompt: "x" })).rejects.toBeInstanceOf(RenderCapError);
+  });
+
+  it("sends the licence's reference photos and asks for a synthetic adult", async () => {
+    const fetchMock = geminiOk();
+    vi.stubGlobal("fetch", fetchMock);
+    const r = new GeminiRenderer("k", new FileStore(mkdtempSync(join(tmpdir(), "fp-"))), { maxImagesPerDay: 20, maxUsdMicrosPerDay: 1_000_000 }, undefined, undefined, quiet);
+    await r.render({ licenceId: 1n, format: "9:16", prompt: "cafe ad", references: [{ bytes: new Uint8Array([1, 2, 3]), mime: "image/png" }] });
+    const sent = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body));
+    expect(sent.contents[0].parts[0].inlineData).toEqual({ mimeType: "image/png", data: "AQID" });
+    expect(sent.contents[0].parts[1].text).toMatch(/synthetic, AI-generated adult/);
+    expect(sent.generationConfig.imageConfig.aspectRatio).toBe("9:16");
   });
 });
 

@@ -11,7 +11,8 @@
     "test": "pnpm check:tags && pnpm -r --workspace-concurrency=1 test",
     "typecheck": "pnpm -r typecheck",
     "demo:sepolia": "tsx scripts/demo-sepolia.ts",
-    "exact:sepolia": "tsx scripts/exact-sepolia.ts"
+    "exact:sepolia": "tsx scripts/exact-sepolia.ts",
+    "real:sepolia": "tsx scripts/real-render-sepolia.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

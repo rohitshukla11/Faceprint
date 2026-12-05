@@ -24,7 +24,7 @@ const have = new Set(existing.split("\n").map((l) => l.split("=")[0]));
 const added: string[] = [];
 let out = existing && !existing.endsWith("\n") ? existing + "\n" : existing;
 // On mainnet only platform keys live here: a brand's agent keys stay on that user's machine.
-const PLATFORM = ["DEPLOYER_PRIVATE_KEY", "SERVICE_PRIVATE_KEY", "ANON_BOT_PRIVATE_KEY"];
+const PLATFORM = ["DEPLOYER_PRIVATE_KEY", "SERVICE_PRIVATE_KEY", "ANON_BOT_PRIVATE_KEY", "MEDIA_ENCRYPTION_KEY"];
 const toGenerate = Object.keys(KEY_ROLES).filter((n) => network === "celoSepolia" || PLATFORM.includes(n));
 for (const name of toGenerate) {
   if (have.has(name)) continue;

@@ -6,6 +6,7 @@ export const KEY_ROLES = {
   DEPLOYER_PRIVATE_KEY: "platform: registry deployer + owner",
   SERVICE_PRIVATE_KEY: "platform: faceprint-service ERC-8004 owner + registry service signer",
   ANON_BOT_PRIVATE_KEY: "platform: anon-bot ERC-8004 owner, no Self",
+  MEDIA_ENCRYPTION_KEY: "platform: AES-256 key for reference photos at rest (32 random bytes; not a wallet)",
   // the brand agent's own keys, granted by the user's account
   CAFE_ALTANA_ADMIN_KEY: "the account's Altana wallet admin (wallet = this EOA); kept by the user, never the account EOA",
   CAFE_SESSION_KEY: "agent's Altana session key (scoped, revocable)",

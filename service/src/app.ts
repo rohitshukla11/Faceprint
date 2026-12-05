@@ -28,6 +28,9 @@ import { RenderCapError } from "./renderer.js";
 import { payerLabel } from "./label.js";
 import type { AgentVerifier, VerifiedAgent } from "./self.js";
 import { SECONDS_TO_END_OF_DAY, utcDay, type Store } from "./store.js";
+import type { MediaVault } from "./media.js";
+import type { Auth } from "./auth.js";
+import { mountMedia } from "./mediaRoutes.js";
 
 export const ESCROW_SCHEME = "faceprint-escrow";
 export const AGENT_ID_HEADER = "x-faceprint-agent-id";
@@ -53,6 +56,11 @@ export interface Deps {
   facilitator: Facilitator;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  /** encrypted reference photos + account login; optional (tests and minimal deployments run without) */
+  media?: MediaVault;
+  auth?: Auth;
+  /** how often POST /media/:id/revoked re-reads a licence the RPC does not yet show as revoked (default 6) */
+  revokeRetries?: number;
 }
 
 export interface EscrowQuote {
@@ -89,6 +97,11 @@ export function createApp(deps: Deps) {
   const net = NETWORKS[config.chain];
   const network = `eip155:${net.chainId}` as const;
   const app = new Hono();
+  app.onError((e, c) => {
+    const first = (e.message ?? String(e)).split("\n")[0] ?? "";
+    console.error(`error ${c.req.method} ${c.req.path}: ${first}`);
+    return c.json({ error: "internal", reason: first.slice(0, 200) }, 500);
+  });
 
   async function refuse(c: Context, status: 400 | 402 | 403 | 404 | 409 | 429 | 502, body: Record<string, unknown>, ctx: Record<string, unknown> = {}) {
     const entry = { status, ...body, ...ctx };
@@ -96,6 +109,8 @@ export function createApp(deps: Deps) {
     await store.log("refusals", json(entry)).catch(() => {});
     return c.json(json(body), status);
   }
+
+  if (deps.media && deps.auth) mountMedia(app, { config, chain, store, media: deps.media, auth: deps.auth, now, revokeRetries: deps.revokeRetries });
 
   app.get("/health", (c) => c.json({ ok: true, chain: config.chain, registry: config.registry, service: chain.serviceAddress, renderer: renderer.name }));
 
@@ -151,6 +166,8 @@ export function createApp(deps: Deps) {
     const status = await chain.renderStatus(licenceId, formatBit);
     if (status !== 0) {
       const e = RENDER_STATUS_ERRORS[status] ?? { status: 403 as const, error: "out_of_terms", reason: `status_${status}` };
+      // a revoked licence's reference photos must not outlive it
+      if (status === 2 && deps.media) await deps.media.purge(licenceId, "revoked (render refused)").catch(() => {});
       return refuse(c, e.status, { error: e.error, ...(e.reason ? { reason: e.reason } : {}) }, ctx);
     }
     const licence = await chain.getLicence(licenceId);
@@ -218,7 +235,8 @@ export function createApp(deps: Deps) {
     // 5. render
     let image;
     try {
-      image = await renderer.render({ licenceId, format, prompt });
+      const references = deps.media ? await deps.media.references(licenceId) : [];
+      image = await renderer.render({ licenceId, format, prompt, references });
     } catch (e) {
       await pay.cleanup?.();
       if (e instanceof RenderCapError) return refuse(c, 429, { error: "render_capacity", reason: e.message }, ctx);
@@ -246,6 +264,7 @@ export function createApp(deps: Deps) {
       txHash, paymentTx, scheme: pay.scheme, licenceId, amount: pay.amount, token: licence.token, format,
       renderHash: renderHashBox.value, promptHash, label, payer: pay.payer, creator: licence.creator,
       selfAgentId: agent.selfAgentId, erc8004AgentId, renderer: image.renderer,
+      ...(image.costUsdMicros !== undefined ? { renderCostUsd: (image.costUsdMicros / 1e6).toFixed(4) } : {}),
     };
     await store.log("renders", json(receipt)).catch(() => {});
     // x402: the transaction that settled the payment (facilitator for exact; registry settle for escrow)

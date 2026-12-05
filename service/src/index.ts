@@ -6,6 +6,7 @@
  * scheme settle), UPSTASH_REDIS_REST_URL/TOKEN (persistence on hosts without a
  * disk), RENDER_REAL=1 + GEMINI_API_KEY (billable; capped at 20 images and $1 a day).
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { HTTPFacilitatorClient } from "@x402/core/http";
@@ -13,7 +14,10 @@ import { NETWORKS, publicClientFor, walletFromEnv } from "@faceprint/chain";
 import { createApp } from "./app.js";
 import { ViemServiceChain } from "./chain.js";
 import { loadConfig } from "./config.js";
-import { GeminiRenderer, MockRenderer, type Renderer } from "./renderer.js";
+import { GEMINI_FLASH_IMAGE_PRICING, GeminiRenderer, MockRenderer, type Renderer } from "./renderer.js";
+import { Auth } from "./auth.js";
+import { defaultMediaDir, MediaVault } from "./media.js";
+import { watchRevocations } from "./mediaRoutes.js";
 import { SelfVerifier } from "./self.js";
 import { storeFromEnv } from "./store.js";
 
@@ -40,8 +44,10 @@ if (config.renderReal) {
   renderer = new GeminiRenderer(key, store, {
     maxImagesPerDay: config.realMaxImagesPerDay,
     maxUsdMicrosPerDay: config.realMaxUsdMicrosPerDay,
-    usdMicrosPerImage: Number(process.env.GEMINI_USD_MICROS_PER_IMAGE ?? 39_000),
-  }, process.env.GEMINI_IMAGE_MODEL);
+  }, process.env.GEMINI_IMAGE_MODEL, {
+    inputPerM: Number(process.env.GEMINI_USD_PER_M_INPUT ?? GEMINI_FLASH_IMAGE_PRICING.inputPerM),
+    outputPerM: Number(process.env.GEMINI_USD_PER_M_OUTPUT ?? GEMINI_FLASH_IMAGE_PRICING.outputPerM),
+  });
   console.log(`REAL RENDERING ON: max ${config.realMaxImagesPerDay} images and $${config.realMaxUsdMicrosPerDay / 1e6} per UTC day`);
 }
 
@@ -58,7 +64,17 @@ if (approveTx) console.log(`approved registry for ${NETWORKS[config.chain].token
 
 // Self is read from its own chain (default mainnet), payments from config.chain
 const selfPub = config.selfChain === config.chain ? pub : publicClientFor(config.selfChain);
-const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator });
+// reference photos: encrypted at rest outside the repo; purged on revoke
+let media: MediaVault | undefined;
+let auth: Auth | undefined;
+if (process.env.MEDIA_ENCRYPTION_KEY) {
+  const mediaDir = process.env.MEDIA_DIR ?? defaultMediaDir(config.chain);
+  media = new MediaVault(mediaDir, process.env.MEDIA_ENCRYPTION_KEY, store);
+  auth = new Auth(Buffer.from(createHash("sha256").update(`auth:${process.env.MEDIA_ENCRYPTION_KEY}`).digest()), NETWORKS[config.chain].chainId);
+  watchRevocations({ chain, media });
+  console.log(`reference media: encrypted at ${mediaDir}; revocation watcher on`);
+} else console.log("reference media off: set MEDIA_ENCRYPTION_KEY (32-byte hex) to accept reference photos");
+const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth });
 serve({ fetch: app.fetch, port: config.port }, () =>
   console.log(
     `faceprint-service on :${config.port} (${config.chain}, registry ${config.registry}, service ${chain.serviceAddress}, ` +
