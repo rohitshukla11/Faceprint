@@ -1,0 +1,32 @@
+{
+  "name": "@faceprint/chain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tagged": "./src/tagged.ts",
+    "./chains": "./src/chains.ts",
+    "./registry": "./src/registry.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "deploy:registry": "tsx scripts/deploy-registry.ts",
+    "keys:gen": "tsx scripts/gen-keys.ts",
+    "agents:register": "tsx scripts/register-agents.ts",
+    "altana:spike": "tsx scripts/altana-spike.ts",
+    "fund": "tsx scripts/fund.ts"
+  },
+  "dependencies": {
+    "@altananetwork/sdk": "1.2.0",
+    "@celo/attribution-tags": "0.7.0",
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
