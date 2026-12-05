@@ -15,7 +15,7 @@
  * Evidence → deployments/altana-spike-sepolia.json (no secrets).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { encodeFunctionData, erc20Abi, formatEther, formatUnits, keccak256, toHex, type Address, type Hash, type Hex } from "viem";
+import { encodeFunctionData, erc20Abi, parseEventLogs, formatEther, formatUnits, keccak256, toHex, type Address, type Hash, type Hex } from "viem";
 import { publicClientFor, walletFromEnv } from "../src/chains.js";
 import { identityRegistryAbi } from "../src/erc8004.js";
 import { NETWORKS } from "../src/networks.js";
@@ -45,7 +45,18 @@ const evidenceFile = new URL("deployments/altana-spike-sepolia.json", ROOT);
 const ev: Record<string, any> = existsSync(evidenceFile) ? JSON.parse(readFileSync(evidenceFile, "utf8")) : {};
 const save = () => writeFileSync(evidenceFile, JSON.stringify(ev, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2) + "\n");
 const usdc = (a: bigint) => `${formatUnits(a, 6)} USDC`;
-const celoBal = (a: Address) => pub.getBalance({ address: a });
+const celoBal = (a: Address, blockNumber?: bigint) => pub.getBalance({ address: a, blockNumber });
+// Wallet CELO change caused by one tx, read at the receipt's block (a "latest" read can hit a lagging node).
+// Forno load-balances: a block-pinned read can land on a node that has not seen the block yet.
+async function retry<T>(f: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await f(); } catch (e) { if (i >= 20) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+  }
+}
+async function celoDelta(hash: Hash) {
+  const { blockNumber } = await pub.waitForTransactionReceipt({ hash });
+  return (await retry(() => celoBal(walletAddr, blockNumber - 1n))) - (await retry(() => celoBal(walletAddr, blockNumber)));
+}
 const usdcBal = (a: Address) => pub.readContract({ address: USDC, abi: erc20Abi, functionName: "balanceOf", args: [a] });
 
 function errInfo(e: unknown) {
@@ -55,8 +66,21 @@ function errInfo(e: unknown) {
 }
 
 // --------------------------------------------------------------- licence
+// Read the id from the LicenceRegistered event in the receipt. Reading
+// licenceCount right after the tx can hit a lagging RPC node and return 0.
+async function licenceIdFromTx(hash: Hash): Promise<bigint> {
+  const receipt = await pub.waitForTransactionReceipt({ hash });
+  const [log] = parseEventLogs({ abi: faceprintRegistryAbi, eventName: "LicenceRegistered", logs: receipt.logs });
+  if (!log) throw new Error(`no LicenceRegistered event in ${hash}`);
+  return log.args.licenceId;
+}
+
 async function ensureLicence(): Promise<bigint> {
-  if (ev.licence?.id) return BigInt(ev.licence.id);
+  if (ev.licence?.tx) {
+    const id = await licenceIdFromTx(ev.licence.tx);
+    if (String(id) !== String(ev.licence.id)) { ev.licence.id = id; save(); }
+    return id;
+  }
   const creator = walletFromEnv("SYNTHETIC_CREATOR_KEY", name);
   const dnl = "Synthetic test persona. Do not use for: politics, alcohol, gambling, minors.";
   const expiry = BigInt(Math.floor(Date.now() / 1000) + 7 * 24 * 3600);
@@ -65,7 +89,7 @@ async function ensureLicence(): Promise<bigint> {
     args: [USDC, PRICE, 10, 7, keccak256(toHex(dnl)), "data:text/plain,synthetic-do-not-list", expiry],
   });
   await confirmTagged(name, hash);
-  const id = await pub.readContract({ address: registry, abi: faceprintRegistryAbi, functionName: "licenceCount" });
+  const id = await licenceIdFromTx(hash);
   ev.licence = { id, creator: creator.account.address, price: PRICE, cap: 10, formats: 7, expiry, tx: hash, synthetic: true };
   save();
   return id;
@@ -79,7 +103,8 @@ const job = (label: string) => keccak256(toHex(`faceprint-spike:${label}:${Date.
 
 // ------------------------------------------------------------------ main
 const adminKey = key("CAFE_ALTANA_ADMIN_KEY");
-const sessionKey = key("CAFE_SESSION_KEY");
+// A revoked key stays registered in the KeyStore, so a register:true rerun needs a fresh key.
+const sessionKey = key(process.env.CAFE_SESSION_KEY_A2 ? "CAFE_SESSION_KEY_A2" : "CAFE_SESSION_KEY");
 const sessionKeyB = key("CAFE_SESSION_KEY_B");
 const walletAddr = addressOf("CAFE_ALTANA_ADMIN_KEY");
 const client = altanaClient(name);
@@ -110,42 +135,42 @@ async function runSuite(variant: "B_register_false" | "A_register_true", sKey: H
   console.log(`\n===== variant ${variant}`);
 
   // grant
-  const celoBeforeGrant = await celoBal(walletAddr);
   const session = await grantFaceprintSession(client, { wallet, adminKey, sessionKey: sKey, permissions, expiry, register });
   const registration = await session.registration;
-  const celoAfterGrant = await celoBal(walletAddr);
   const grantTag = session.transactionHash ? await verifyTagged(pub, session.transactionHash) : null;
   // cast: Altana types its own viem PublicClient; same runtime object
   const checkers = await approvedSignatureCheckers(pub as never, walletAddr, session.keyHash);
   r.grant = {
     status: session.status, tx: session.transactionHash, keyHash: session.keyHash, keyId: session.keyId, expiry,
-    legs: session.legs, registration, celoSpent: formatEther(celoBeforeGrant - celoAfterGrant), tag: grantTag,
+    legs: session.legs, registration, celoSpent: session.transactionHash ? formatEther(await celoDelta(session.transactionHash)) : null, tag: grantTag,
     approvedSignatureCheckers: checkers, permissions,
   };
   save();
   console.log(`grant ${session.status} ${session.transactionHash ? txUrl(name, session.transactionHash) : ""}; CELO spent ${r.grant.celoSpent}; checkers ${JSON.stringify(checkers)}`);
   if (session.status !== "granted") throw new Error(`grant failed (${variant}); see legs`);
 
-  const spent = async () => {
-    const infos = await pub.readContract({ address: walletAddr, abi: spendInfosAbi, functionName: "spendInfos", args: [session.keyHash] });
+  const spent = async (blockNumber?: bigint) => {
+    const infos = await retry(() => pub.readContract({ address: walletAddr, abi: spendInfosAbi, functionName: "spendInfos", args: [session.keyHash], blockNumber }));
     const i = infos.find((x) => x.token.toLowerCase() === USDC.toLowerCase());
     return i?.currentSpent ?? 0n;
   };
 
   async function attempt(label: string, calls: { to: Address; data: Hex }[], feeToken: Address = NATIVE_TOKEN) {
-    const before = { celo: await celoBal(walletAddr), spent: await spent() };
+    const spentBefore = await spent();
     let quote: unknown = null;
     try { quote = await quoteAsSession(client, session, calls, feeToken); } catch (e) { quote = { error: errInfo(e) }; }
     try {
       const x = await executeAsSession(client, session, calls, process.env, feeToken);
       const tag = x.transactionHash ? await verifyTagged(pub, x.transactionHash as Hash) : null;
-      const after = { celo: await celoBal(walletAddr), spent: await spent() };
-      const out = { label, ok: x.status === "CONFIRMED", status: x.status, tx: x.transactionHash, feeToken: x.feeToken,
-        celoFee: formatEther(before.celo - after.celo), spentBefore: before.spent, spentAfter: after.spent, tag, quote };
-      console.log(`${label}: ${x.status} ${x.transactionHash ? txUrl(name, x.transactionHash as Hash) : ""} spent ${usdc(after.spent)}; tag ${tag?.ours ? "OK" : "missing"} (${tag?.decoded?.codes.join(",")})`);
+      const h = x.transactionHash as Hash | undefined;
+      const blockNumber = h ? (await pub.waitForTransactionReceipt({ hash: h })).blockNumber : undefined;
+      const spentAfter = await spent(blockNumber);
+      const out = { label, ok: x.status === "CONFIRMED", status: x.status, tx: h, block: blockNumber, feeToken: x.feeToken,
+        celoFee: h ? formatEther(await celoDelta(h)) : null, spentBefore, spentAfter, tag, quote };
+      console.log(`${label}: ${x.status} ${h ? txUrl(name, h) : ""} spent ${usdc(spentAfter)} (on-chain spendInfos at block ${blockNumber}); CELO fee ${out.celoFee}; tag ${tag?.ours ? "OK" : "missing"} (${tag?.decoded?.codes.join(",")})`);
       return out;
     } catch (e) {
-      const out = { label, ok: false, blocked: true, error: errInfo(e), spentBefore: before.spent, spentAfter: await spent(), quote };
+      const out = { label, ok: false, blocked: true, error: errInfo(e), spentBefore, spentAfter: await spent(), quote };
       console.log(`${label}: BLOCKED - ${out.error.code ?? ""} ${out.error.statement ?? out.error.message.slice(0, 300)}`);
       return out;
     }
@@ -172,12 +197,11 @@ async function runSuite(variant: "B_register_false" | "A_register_true", sKey: H
   save();
 
   // revoke, then pay again
-  const celoBeforeRevoke = await celoBal(walletAddr);
   try {
     const x = await revokeAltanaSession(client, { wallet, adminKey, session });
     const tag = x.transactionHash ? await verifyTagged(pub, x.transactionHash as Hash) : null;
     tests.t4_revoke = { ok: true, status: x.status, tx: x.transactionHash, legs: x.legs,
-      celoSpent: formatEther(celoBeforeRevoke - (await celoBal(walletAddr))), tag };
+      celoSpent: x.transactionHash ? formatEther(await celoDelta(x.transactionHash as Hash)) : null, tag };
     console.log(`4 revoke: ${x.status} ${x.transactionHash ? txUrl(name, x.transactionHash as Hash) : ""}; legs ${x.legs?.length}`);
   } catch (e) {
     tests.t4_revoke = { ok: false, error: errInfo(e) };

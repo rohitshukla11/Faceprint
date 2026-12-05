@@ -72,6 +72,12 @@ export async function grantFaceprintSession(
     expiry: number;
     /** false: account-only session, no KeyStore registration fee (not visible to KeyStore readers). */
     register?: boolean;
+    /**
+     * Daily cap, in wei, on the CELO the session may spend on relay fees. The SDK adds this
+     * native cap itself (default 1 CELO/day) and charges every CELO relay fee against it;
+     * at ~0.19 CELO per intent on Sepolia the default allows ~5 pays a day.
+     */
+    feeSpendLimitWei?: bigint;
   },
   env: Env = process.env,
 ): Promise<GrantSessionResult> {
@@ -83,7 +89,9 @@ export async function grantFaceprintSession(
     permissions: args.permissions,
     expiry: args.expiry,
     register: args.register ?? true,
-    feeToken: NATIVE_TOKEN, // relay fees in CELO, so the token cap measures only payments
+    // Relay fees in CELO. A fee paid in USDC would be charged against the USDC payment cap.
+    feeToken: NATIVE_TOKEN,
+    ...(args.feeSpendLimitWei !== undefined ? { feeSpendLimit: args.feeSpendLimitWei } : {}),
   });
 }
 

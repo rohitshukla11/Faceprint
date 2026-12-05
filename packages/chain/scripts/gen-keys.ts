@@ -15,11 +15,12 @@ export const KEY_ROLES = {
   CAFE_ALTANA_ADMIN_KEY: "cafe-agent Altana wallet admin (wallet address = this EOA)",
   CAFE_SESSION_KEY: "cafe-agent Altana session key (scoped, revocable)",
   CAFE_SESSION_KEY_B: "cafe-agent Altana session key B (register: false variant)",
+  CAFE_SESSION_KEY_A2: "cafe-agent Altana session key A2 (register: true rerun; a revoked key stays in the KeyStore)",
   ANON_BOT_PRIVATE_KEY: "anon-bot: ERC-8004 owner, no Self",
   SYNTHETIC_CREATOR_KEY: "synthetic test creator (registers the test licence)",
 } as const;
 
-const network = process.argv[2] ?? "celoSepolia";
+const network = process.argv.slice(2).find((a) => a !== "--") ?? "celoSepolia";
 if (network !== "celoSepolia" && network !== "celo") throw new Error("network must be celoSepolia or celo");
 const file = new URL(`../../../.env.${network}.keys`, import.meta.url);
 
