@@ -98,6 +98,7 @@ artifact.
 pnpm --filter @faceprint/web test:e2e                # anon refusal, verify, brand tab (read-only)
 E2E_SEND=1 pnpm --filter @faceprint/web test:e2e     # + creator licence, consent upload, revoke (Sepolia txs)
 E2E_RENDER=1 pnpm --filter @faceprint/web test:e2e   # + brand render paid from the Altana session
+E2E_OVERCAP=1 pnpm --filter @faceprint/web test:e2e  # + the account blocks the pay once the day's cap is spent
 ```
 
 Screenshots: `docs/screenshots/`.

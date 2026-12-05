@@ -99,3 +99,20 @@ test("brand: request a render, live steps, paid by brand", async ({ page }) => {
   await expect(page.getByTestId("render-label")).toHaveText("paid by brand");
   await page.screenshot({ path: `${SHOTS}brand-render.png`, fullPage: true });
 });
+
+test("brand: over the daily cap, the account blocks the agent's pay", async ({ page }) => {
+  test.skip(!process.env.E2E_OVERCAP, "run with E2E_OVERCAP=1 once today's session cap is spent");
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "CAFE_ALTANA_ADMIN_KEY" });
+  await connectAndSignIn(page);
+  await page.getByTestId("tab-brand").click();
+  await expect(page.getByTestId("budget")).toContainText("0.03 USDC of 0.03 USDC");
+  await page.getByTestId("render-licence").fill(RENDER_LICENCE);
+  await page.getByTestId("request-render").click();
+  const steps = page.getByTestId("steps");
+  await expect(steps.locator('[data-step="self"]')).toHaveAttribute("data-state", "ok", { timeout: 120_000 });
+  await expect(steps.locator('[data-step="quote"]')).toHaveAttribute("data-state", "ok");
+  await expect(steps.locator('[data-step="pay"]')).toHaveAttribute("data-state", "fail", { timeout: 180_000 });
+  await expect(steps.locator('[data-step="render"]')).toHaveAttribute("data-state", "idle");
+  await page.getByTestId("render-error").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}brand-overcap.png`, fullPage: true });
+});
