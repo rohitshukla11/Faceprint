@@ -5,8 +5,10 @@
  *   2. pay that would exceed the cap   → blocked
  *   3. non-allowlisted call            → blocked (wrong selector; wrong contract)
  *   4. revokeSession (one tx)          → next pay blocked
- * Plus: KeyStore registration cost, relay fee per intent, do fees count
- * against the cap (a pay with feeToken = USDC), and an end-to-end settle.
+ * Run twice: session B with register:false first (cheapest path for a fresh
+ * wallet), then session A with register:true. Plus: KeyStore registration
+ * cost, relay fee per intent, do fees count against the cap (a pay with
+ * feeToken = USDC), and an end-to-end settle.
  *
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain altana:spike            # plan + quotes
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain altana:spike -- --send  # run it
@@ -78,6 +80,7 @@ const job = (label: string) => keccak256(toHex(`faceprint-spike:${label}:${Date.
 // ------------------------------------------------------------------ main
 const adminKey = key("CAFE_ALTANA_ADMIN_KEY");
 const sessionKey = key("CAFE_SESSION_KEY");
+const sessionKeyB = key("CAFE_SESSION_KEY_B");
 const walletAddr = addressOf("CAFE_ALTANA_ADMIN_KEY");
 const client = altanaClient(name);
 const wallet = await createAltanaWallet(client, adminKey); // relay registration only, counterfactual, no tx
@@ -88,104 +91,119 @@ const expiry = Math.floor(Date.now() / 1000) + 2 * 3600;
 console.log(JSON.stringify({ wallet: walletAddr, registry, token: `USDC ${USDC}`, cap: usdc(CAP), period: PERIOD, price: usdc(PRICE),
   celo: formatEther(await celoBal(walletAddr)), usdc: usdc(await usdcBal(walletAddr)) }, null, 2));
 
-const grantQuote = await quoteFaceprintGrant(client, { wallet, adminKey, sessionKey, permissions, expiry });
-ev.grantQuote = grantQuote;
-console.log("grant quote:", JSON.stringify(grantQuote, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
+ev.grantQuotes = {};
+for (const register of [false, true]) {
+  const q = await quoteFaceprintGrant(client, { wallet, adminKey, sessionKey: register ? sessionKey : sessionKeyB, permissions, expiry, register });
+  ev.grantQuotes[`register_${register}`] = q;
+  console.log(`grant quote register:${register}:`, JSON.stringify(q.lines.map((l) => ({ kind: l.kind, value: formatEther(l.value), needed: formatEther(l.needed), fee: l.fee !== undefined ? formatEther(l.fee) : undefined, reason: l.reason }))));
+}
 save();
 if (!send) { console.log("Plan only. Re-run with --send."); process.exit(0); }
 
 const licenceId = await ensureLicence();
 console.log(`licence #${licenceId} (synthetic, price ${usdc(PRICE)})`);
-
-// grant
-const celoBeforeGrant = await celoBal(walletAddr);
-const session = await grantFaceprintSession(client, { wallet, adminKey, sessionKey, permissions, expiry });
-await session.registration;
-const celoAfterGrant = await celoBal(walletAddr);
-const grantTag = session.transactionHash ? await verifyTagged(pub, session.transactionHash) : null;
-// cast: Altana types its own viem PublicClient; same runtime object
-const checkers = await approvedSignatureCheckers(pub as never, walletAddr, session.keyHash);
-ev.grant = {
-  status: session.status, tx: session.transactionHash, keyHash: session.keyHash, keyId: session.keyId, expiry,
-  legs: session.legs, celoSpent: formatEther(celoBeforeGrant - celoAfterGrant), tag: grantTag,
-  approvedSignatureCheckers: checkers, permissions,
-};
-save();
-console.log(`grant ${session.status} ${session.transactionHash ? txUrl(name, session.transactionHash) : ""}; CELO spent ${ev.grant.celoSpent}; checkers ${JSON.stringify(checkers)}`);
-if (session.status !== "granted") throw new Error("grant failed; see legs");
-
-const spent = async () => {
-  const infos = await pub.readContract({ address: walletAddr, abi: spendInfosAbi, functionName: "spendInfos", args: [session.keyHash] });
-  const i = infos.find((x) => x.token.toLowerCase() === USDC.toLowerCase());
-  return i?.currentSpent ?? 0n;
-};
-
-async function attempt(label: string, calls: { to: Address; data: Hex }[], feeToken: Address = NATIVE_TOKEN) {
-  const before = { celo: await celoBal(walletAddr), spent: await spent() };
-  let quote: unknown = null;
-  try { quote = await quoteAsSession(client, session, calls, feeToken); } catch (e) { quote = { error: errInfo(e) }; }
-  try {
-    const r = await executeAsSession(client, session, calls, process.env, feeToken);
-    const tag = r.transactionHash ? await verifyTagged(pub, r.transactionHash as Hash) : null;
-    const after = { celo: await celoBal(walletAddr), spent: await spent() };
-    const out = { label, ok: r.status === "CONFIRMED", status: r.status, tx: r.transactionHash, feeToken: r.feeToken,
-      celoFee: formatEther(before.celo - after.celo), spentBefore: before.spent, spentAfter: after.spent, tag, quote };
-    console.log(`${label}: ${r.status} ${r.transactionHash ? txUrl(name, r.transactionHash as Hash) : ""} spent ${usdc(after.spent)}; tag ${tag?.ours ? "OK" : "missing"} (${tag?.decoded?.codes.join(",")})`);
-    return out;
-  } catch (e) {
-    const out = { label, ok: false, blocked: true, error: errInfo(e), spentBefore: before.spent, spentAfter: await spent(), quote };
-    console.log(`${label}: BLOCKED — ${out.error.code ?? ""} ${out.error.statement ?? out.error.message.slice(0, 300)}`);
-    return out;
-  }
-}
-
-ev.tests = {};
-const j1 = job("t1");
-ev.tests.t1_payWithinCap = { jobId: j1, ...(await attempt("1 approve+pay 0.02 (within cap)", payCalls(licenceId, j1, PRICE))) };
-save();
-const j2 = job("t2");
-ev.tests.t2_payOverCap = { jobId: j2, ...(await attempt("2 approve+pay 0.04 (0.02 spent + 0.04 > 0.05 cap)", payCalls(licenceId, j2, 2n * PRICE))) };
-save();
-ev.tests.t3a_wrongSelector = await attempt("3a USDC.transfer (allowlisted contract, not allowlisted selector)", [
-  { to: USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [ev.licence.creator, 1n] }) },
-]);
-ev.tests.t3b_wrongContract = await attempt("3b ERC-8004 register (not allowlisted contract)", [
-  { to: net.erc8004.identity, data: encodeFunctionData({ abi: identityRegistryAbi, functionName: "register", args: ["data:,x"] }) },
-]);
-save();
-// Do relay fees count against the cap? Pay 0.02 with the fee in USDC: 0.02 + 0.02 + fee vs 0.05.
-const jf = job("fee");
-ev.tests.fee_payFeeInUsdc = { jobId: jf, ...(await attempt("fee-test approve+pay 0.02, relay fee in USDC", payCalls(licenceId, jf, PRICE), USDC)) };
-save();
-
-// revoke, then pay again
-const celoBeforeRevoke = await celoBal(walletAddr);
-try {
-  const r = await revokeAltanaSession(client, { wallet, adminKey, session });
-  const tag = r.transactionHash ? await verifyTagged(pub, r.transactionHash as Hash) : null;
-  ev.tests.t4_revoke = { ok: true, status: r.status, tx: r.transactionHash, legs: r.legs,
-    celoSpent: formatEther(celoBeforeRevoke - (await celoBal(walletAddr))), tag };
-  console.log(`4 revoke: ${r.status} ${r.transactionHash ? txUrl(name, r.transactionHash as Hash) : ""}; legs ${r.legs?.length}`);
-} catch (e) {
-  ev.tests.t4_revoke = { ok: false, error: errInfo(e) };
-  console.log("4 revoke FAILED", errInfo(e).message.slice(0, 300));
-}
-save();
-const j4 = job("t4");
-ev.tests.t4_payAfterRevoke = { jobId: j4, ...(await attempt("4 approve+pay after revoke", payCalls(licenceId, j4, PRICE))) };
-save();
-
-// end-to-end: the service settles the paid jobs with synthetic render hashes
-ev.settles = [];
 const service = walletFromEnv("SERVICE_PRIVATE_KEY", name);
-for (const t of [ev.tests.t1_payWithinCap, ev.tests.fee_payFeeInUsdc]) {
-  if (!t?.ok) continue;
-  const renderHash = keccak256(toHex(`synthetic-render:${t.jobId}`));
-  const promptHash = keccak256(toHex(`synthetic-prompt:${t.jobId}`));
-  const hash = await writeTagged(service, { address: registry, abi: faceprintRegistryAbi, functionName: "settle", args: [t.jobId, renderHash, promptHash] });
-  await confirmTagged(name, hash);
-  ev.settles.push({ jobId: t.jobId, renderHash, promptHash, tx: hash });
+
+async function runSuite(variant: "B_register_false" | "A_register_true", sKey: Hex, register: boolean) {
+  const r: Record<string, any> = { register };
+  ev[variant] = r;
+  console.log(`\n===== variant ${variant}`);
+
+  // grant
+  const celoBeforeGrant = await celoBal(walletAddr);
+  const session = await grantFaceprintSession(client, { wallet, adminKey, sessionKey: sKey, permissions, expiry, register });
+  const registration = await session.registration;
+  const celoAfterGrant = await celoBal(walletAddr);
+  const grantTag = session.transactionHash ? await verifyTagged(pub, session.transactionHash) : null;
+  // cast: Altana types its own viem PublicClient; same runtime object
+  const checkers = await approvedSignatureCheckers(pub as never, walletAddr, session.keyHash);
+  r.grant = {
+    status: session.status, tx: session.transactionHash, keyHash: session.keyHash, keyId: session.keyId, expiry,
+    legs: session.legs, registration, celoSpent: formatEther(celoBeforeGrant - celoAfterGrant), tag: grantTag,
+    approvedSignatureCheckers: checkers, permissions,
+  };
+  save();
+  console.log(`grant ${session.status} ${session.transactionHash ? txUrl(name, session.transactionHash) : ""}; CELO spent ${r.grant.celoSpent}; checkers ${JSON.stringify(checkers)}`);
+  if (session.status !== "granted") throw new Error(`grant failed (${variant}); see legs`);
+
+  const spent = async () => {
+    const infos = await pub.readContract({ address: walletAddr, abi: spendInfosAbi, functionName: "spendInfos", args: [session.keyHash] });
+    const i = infos.find((x) => x.token.toLowerCase() === USDC.toLowerCase());
+    return i?.currentSpent ?? 0n;
+  };
+
+  async function attempt(label: string, calls: { to: Address; data: Hex }[], feeToken: Address = NATIVE_TOKEN) {
+    const before = { celo: await celoBal(walletAddr), spent: await spent() };
+    let quote: unknown = null;
+    try { quote = await quoteAsSession(client, session, calls, feeToken); } catch (e) { quote = { error: errInfo(e) }; }
+    try {
+      const x = await executeAsSession(client, session, calls, process.env, feeToken);
+      const tag = x.transactionHash ? await verifyTagged(pub, x.transactionHash as Hash) : null;
+      const after = { celo: await celoBal(walletAddr), spent: await spent() };
+      const out = { label, ok: x.status === "CONFIRMED", status: x.status, tx: x.transactionHash, feeToken: x.feeToken,
+        celoFee: formatEther(before.celo - after.celo), spentBefore: before.spent, spentAfter: after.spent, tag, quote };
+      console.log(`${label}: ${x.status} ${x.transactionHash ? txUrl(name, x.transactionHash as Hash) : ""} spent ${usdc(after.spent)}; tag ${tag?.ours ? "OK" : "missing"} (${tag?.decoded?.codes.join(",")})`);
+      return out;
+    } catch (e) {
+      const out = { label, ok: false, blocked: true, error: errInfo(e), spentBefore: before.spent, spentAfter: await spent(), quote };
+      console.log(`${label}: BLOCKED - ${out.error.code ?? ""} ${out.error.statement ?? out.error.message.slice(0, 300)}`);
+      return out;
+    }
+  }
+
+  const tests: Record<string, any> = {};
+  r.tests = tests;
+  const j1 = job(`${variant}-t1`);
+  tests.t1_payWithinCap = { jobId: j1, ...(await attempt("1 approve+pay 0.02 (within cap)", payCalls(licenceId, j1, PRICE))) };
+  save();
+  const j2 = job(`${variant}-t2`);
+  tests.t2_payOverCap = { jobId: j2, ...(await attempt("2 approve+pay 0.04 (0.02 spent + 0.04 > 0.05 cap)", payCalls(licenceId, j2, 2n * PRICE))) };
+  save();
+  tests.t3a_wrongSelector = await attempt("3a USDC.transfer (allowlisted contract, not allowlisted selector)", [
+    { to: USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [ev.licence.creator, 1n] }) },
+  ]);
+  tests.t3b_wrongContract = await attempt("3b ERC-8004 register (not allowlisted contract)", [
+    { to: net.erc8004.identity, data: encodeFunctionData({ abi: identityRegistryAbi, functionName: "register", args: ["data:,x"] }) },
+  ]);
+  save();
+  // Do relay fees count against the cap? Pay 0.02 with the fee in USDC: 0.02 + 0.02 + fee vs 0.05.
+  const jf = job(`${variant}-fee`);
+  tests.fee_payFeeInUsdc = { jobId: jf, ...(await attempt("fee-test approve+pay 0.02, relay fee in USDC", payCalls(licenceId, jf, PRICE), USDC)) };
+  save();
+
+  // revoke, then pay again
+  const celoBeforeRevoke = await celoBal(walletAddr);
+  try {
+    const x = await revokeAltanaSession(client, { wallet, adminKey, session });
+    const tag = x.transactionHash ? await verifyTagged(pub, x.transactionHash as Hash) : null;
+    tests.t4_revoke = { ok: true, status: x.status, tx: x.transactionHash, legs: x.legs,
+      celoSpent: formatEther(celoBeforeRevoke - (await celoBal(walletAddr))), tag };
+    console.log(`4 revoke: ${x.status} ${x.transactionHash ? txUrl(name, x.transactionHash as Hash) : ""}; legs ${x.legs?.length}`);
+  } catch (e) {
+    tests.t4_revoke = { ok: false, error: errInfo(e) };
+    console.log("4 revoke FAILED", errInfo(e).message.slice(0, 300));
+  }
+  save();
+  const j4 = job(`${variant}-t4`);
+  tests.t4_payAfterRevoke = { jobId: j4, ...(await attempt("4 approve+pay after revoke", payCalls(licenceId, j4, PRICE))) };
+  save();
+
+  // end-to-end: the service settles the paid jobs with synthetic render hashes
+  r.settles = [];
+  for (const t of [tests.t1_payWithinCap, tests.fee_payFeeInUsdc]) {
+    if (!t?.ok) continue;
+    const renderHash = keccak256(toHex(`synthetic-render:${t.jobId}`));
+    const promptHash = keccak256(toHex(`synthetic-prompt:${t.jobId}`));
+    const hash = await writeTagged(service, { address: registry, abi: faceprintRegistryAbi, functionName: "settle", args: [t.jobId, renderHash, promptHash] });
+    await confirmTagged(name, hash);
+    r.settles.push({ jobId: t.jobId, renderHash, promptHash, tx: hash });
+  }
+  save();
 }
+
+const only = process.argv.find((a) => a.startsWith("--variant="))?.slice(10);
+if (!only || only === "B") await runSuite("B_register_false", sessionKeyB, false);
+if (!only || only === "A") await runSuite("A_register_true", sessionKey, true);
 ev.finishedAt = new Date().toISOString();
 save();
-console.log("done → deployments/altana-spike-sepolia.json");
+console.log("done -> deployments/altana-spike-sepolia.json");

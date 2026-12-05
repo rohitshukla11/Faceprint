@@ -19,13 +19,13 @@ const token = NETWORKS[name].token;
 const pub = publicClientFor(name);
 const from = walletFromEnv("DEPLOYER_PRIVATE_KEY", name);
 
-// CELO targets: register (~0.04) + link (~0.05) + settles; Altana wallet: 2 KeyStore keys (~0.48 incl. margin) + relay fees.
+// CELO targets: register (~0.04) + link (~0.05) + settles; Altana wallet: root + session KeyStore keys (~0.48 incl. margin) + relay fees.
 const TARGETS: { role: string; keyVar: string; celo: string; usdc?: bigint }[] = [
   { role: "faceprint-service", keyVar: "SERVICE_PRIVATE_KEY", celo: "0.25" },
   { role: "cafe-agent", keyVar: "CAFE_AGENT_PRIVATE_KEY", celo: "0.15" },
   { role: "anon-bot", keyVar: "ANON_BOT_PRIVATE_KEY", celo: "0.08" },
   { role: "synthetic-creator", keyVar: "SYNTHETIC_CREATOR_KEY", celo: "0.08" },
-  { role: "cafe Altana wallet", keyVar: "CAFE_ALTANA_ADMIN_KEY", celo: "1.2", usdc: 200_000n /* 0.20 USDC */ },
+  { role: "cafe Altana wallet", keyVar: "CAFE_ALTANA_ADMIN_KEY", celo: "1.5", usdc: 200_000n /* 0.20 USDC */ },
 ];
 
 const plan: { role: string; to: Address; celo: bigint; usdc: bigint }[] = [];
@@ -50,10 +50,11 @@ console.log(`deployer ${from.account.address} has ${formatEther(fromCelo)} CELO,
   `distributing ${formatEther(needCelo)} CELO + ${formatUnits(needUsdc, 6)} ${token.symbol} (keep ~0.2 CELO for the deploy)`);
 if (!send) { console.log("Plan only. Re-run with --send."); process.exit(0); }
 if (fromCelo < needCelo + parseEther("0.2")) throw new Error("deployer underfunded");
-if (fromUsdc < needUsdc) throw new Error(`deployer needs ${formatUnits(needUsdc, 6)} ${token.symbol}`);
+const sendUsdc = fromUsdc >= needUsdc;
+if (!sendUsdc) console.log(`WARNING: deployer has too little ${token.symbol}; sending CELO only. Re-run after topping up.`);
 
 for (const p of plan) {
   if (p.celo > 0n) await confirmTagged(name, await sendTagged(from, { to: p.to, value: p.celo }));
-  if (p.usdc > 0n) await confirmTagged(name, await writeTagged(from, { address: token.address, abi: erc20Abi, functionName: "transfer", args: [p.to, p.usdc] }));
+  if (p.usdc > 0n && sendUsdc) await confirmTagged(name, await writeTagged(from, { address: token.address, abi: erc20Abi, functionName: "transfer", args: [p.to, p.usdc] }));
 }
 console.log("funded");

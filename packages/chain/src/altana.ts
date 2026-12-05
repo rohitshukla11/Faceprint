@@ -70,6 +70,8 @@ export async function grantFaceprintSession(
     sessionKey: Hex;
     permissions: SessionPermissions;
     expiry: number;
+    /** false: account-only session, no KeyStore registration fee (not visible to KeyStore readers). */
+    register?: boolean;
   },
   env: Env = process.env,
 ): Promise<GrantSessionResult> {
@@ -80,6 +82,7 @@ export async function grantFaceprintSession(
     sessionSigner: signerFromPrivateKey(args.sessionKey),
     permissions: args.permissions,
     expiry: args.expiry,
+    register: args.register ?? true,
     feeToken: NATIVE_TOKEN, // relay fees in CELO, so the token cap measures only payments
   });
 }
@@ -138,6 +141,7 @@ export async function quoteFaceprintGrant(
     sessionKey: Hex;
     permissions: SessionPermissions;
     expiry: number;
+    register?: boolean;
   },
 ) {
   return client.quoteGrantSession({
@@ -146,6 +150,7 @@ export async function quoteFaceprintGrant(
     sessionSigner: signerFromPrivateKey(args.sessionKey),
     permissions: args.permissions,
     expiry: args.expiry,
+    register: args.register ?? true,
     feeToken: NATIVE_TOKEN,
   });
 }

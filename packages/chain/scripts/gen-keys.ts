@@ -14,6 +14,7 @@ export const KEY_ROLES = {
   CAFE_AGENT_PRIVATE_KEY: "cafe-agent: ERC-8004 owner",
   CAFE_ALTANA_ADMIN_KEY: "cafe-agent Altana wallet admin (wallet address = this EOA)",
   CAFE_SESSION_KEY: "cafe-agent Altana session key (scoped, revocable)",
+  CAFE_SESSION_KEY_B: "cafe-agent Altana session key B (register: false variant)",
   ANON_BOT_PRIVATE_KEY: "anon-bot: ERC-8004 owner, no Self",
   SYNTHETIC_CREATOR_KEY: "synthetic test creator (registers the test licence)",
 } as const;

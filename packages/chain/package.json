@@ -16,7 +16,8 @@
     "keys:gen": "tsx scripts/gen-keys.ts",
     "agents:register": "tsx scripts/register-agents.ts",
     "altana:spike": "tsx scripts/altana-spike.ts",
-    "fund": "tsx scripts/fund.ts"
+    "fund": "tsx scripts/fund.ts",
+    "altana:quote": "tsx scripts/altana-quote.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.2.0",
