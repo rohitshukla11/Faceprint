@@ -9,10 +9,13 @@
   "scripts": {
     "check:tags": "bash scripts/check-tags.sh",
     "test": "pnpm check:tags && pnpm -r --workspace-concurrency=1 test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "demo:sepolia": "tsx scripts/demo-sepolia.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
-    "typescript": "5.9.3"
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "viem": "2.58.10"
   }
 }
