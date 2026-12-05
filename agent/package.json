@@ -1,0 +1,14 @@
+{
+  "name": "@faceprint/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@faceprint/chain": "workspace:*",
+    "@selfxyz/agent-sdk": "0.3.1"
+  }
+}
