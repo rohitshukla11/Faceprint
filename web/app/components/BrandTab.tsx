@@ -12,6 +12,7 @@ import { NET, REGISTRY, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../
 import * as altana from "../lib/altana";
 import { registerIdentity, sendCelo, setAgentWallet, transferToken } from "../lib/tx";
 import { Steps, type Step } from "./Steps";
+import { useCreators } from "../lib/creators";
 
 export const MANAGED_NOTICE =
   "Your brand agent runs on the Faceprint service as a managed agent: its keys sit on the service. It can only spend inside the Altana session you grant from your own wallet (USDC.approve + FaceprintRegistry.pay, up to your daily cap, until expiry), and you can revoke that session at any time.";
@@ -338,12 +339,29 @@ function SessionCard(p: { agent: Agent; token: string; adminKey: Hex | null; bus
 function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: { licenceId: string; format: string; prompt: string }) => void }) {
   const [licence, setLicence] = useState("");
   const [format, setFormat] = useState("9:16");
+  const { entries } = useCreators();
+  const open = (entries ?? []).filter((e) => e.active);
+  // /creators links here with ?licence=<id>
+  useEffect(() => { const l = new URLSearchParams(window.location.search).get("licence"); if (l) setLicence(l); }, []);
   const [prompt, setPrompt] = useState("Vertical social ad for a neighbourhood cafe: the model holds a fresh flat white at the counter, morning light, warm tones, space for a headline at the top");
   return (
     <section id="brief" className="limepanel" aria-label="Brief your agent">
       <div>
         <h2>Brief your agent</h2>
         <p className="lead">Your agent signs with its Self ID, gets a 402, pays from your Altana wallet inside the session, and receives the ad with an on-chain receipt.</p>
+      </div>
+      <div className="fgroup">
+        <span>Creator</span>
+        <div className="pick" data-testid="creator-pick">
+          {open.map((e) => (
+            <button type="button" key={e.active!.id} className={licence === e.active!.id ? "on" : ""} onClick={() => setLicence(e.active!.id)} title={e.profile.synthetic ? "Synthetic demo creator: AI-generated face" : e.profile.name}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={e.profile.face} alt="" />{e.profile.name}{e.profile.synthetic ? " (synthetic)" : ""} · #{e.active!.id} · {fmtToken(e.active!.pricePerRender)}
+            </button>
+          ))}
+          {!entries && <span className="small">Loading creators…</span>}
+          <a className="small" href="/creators" style={{ alignSelf: "center" }}>All creators →</a>
+        </div>
       </div>
       <label className="f">Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Morning coffee campaign for a neighbourhood café" /></label>
       <div className="fgrid two" style={{ maxWidth: 520 }}>

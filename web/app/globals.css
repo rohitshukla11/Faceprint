@@ -406,3 +406,25 @@ h2 .av-img { display: inline-block; }
   .exhead, .excard.p0, .excard.p1, .excard.p2 { grid-column: auto; grid-row: auto; margin: 0; padding-left: 0; }
   .bfeature .deco { display: none; }
 }
+
+/* ---------------------------------------------------------------- creators */
+.ccards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ccard { background: #fff; border-radius: 22px; box-shadow: 0 0 0 1px rgba(0,0,0,.04); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.ccard .ph { position: relative; aspect-ratio: 4 / 3; background: var(--paper); }
+.ccard .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.ccard .niche { position: absolute; left: 12px; top: 12px; background: rgba(255,255,255,.9); }
+.ccard .bd { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.ccard .nm { font-size: 17px; }
+.cfacts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 0; }
+.cfacts div { background: var(--paper); border-radius: 14px; padding: 8px 12px; min-width: 0; }
+.cfacts dt { font-size: 12px; color: var(--grey); }
+.cfacts dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bigav img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.acct .av.img { overflow: hidden; }
+.acct .av.img img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick button { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid rgba(18,19,22,.15); background: rgba(255,255,255,.7); font-size: 13px; font-weight: 600; color: var(--ink); }
+.pick button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pick img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: top; }
+@media (max-width: 900px) { .ccards { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 640px) { .ccards { grid-template-columns: 1fr; } }

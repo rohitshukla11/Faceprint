@@ -26,7 +26,8 @@
     "sweep:retired": "tsx scripts/sweep-retired.ts",
     "licence": "tsx scripts/licence.ts",
     "grant:session": "tsx scripts/grant-agent-session.ts",
-    "verify:tx": "tsx scripts/verify-tx.ts"
+    "verify:tx": "tsx scripts/verify-tx.ts",
+    "seed:creators": "tsx scripts/seed-creators.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.2.0",

@@ -8,6 +8,7 @@ import { parseUnits } from "viem";
 import { api } from "../lib/api";
 import { NET, REGISTRY, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../lib/config";
 import { registerLicence, revokeLicence } from "../lib/tx";
+import { SYNTHETIC_NOTE, profileOf } from "../lib/creators";
 
 type Licence = {
   id: string; pricePerRender: string; renderCap: number; renderCount: number; formats: string[]; expiry: number; revoked: boolean;
@@ -61,6 +62,7 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
     setBusy(undefined);
   };
 
+  const me = profileOf(address);
   const all = licences ?? [];
   const now = Date.now();
   const active = all.filter((l) => !l.revoked && l.expiry * 1000 > now);
@@ -71,16 +73,17 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
   return (
     <div className="stack" data-testid="creator-tab">
       <section className="surface profile" aria-label="Your creator profile">
-        <div className="bigav" aria-hidden="true">{address.slice(2, 3).toUpperCase()}</div>
+        <div className="bigav" aria-hidden={!me}>{me ? <img src={me.face} alt={me.synthetic ? `${me.name}: AI-generated face, not a real person` : me.name} /> : address.slice(2, 3).toUpperCase()}</div>
         <div className="body">
           <div>
             <span className="eyebrow">Creator profile</span>
-            <h1>{short(address)}</h1>
+            <h1>{me?.name ?? short(address)}</h1>
             <p className="sub">Brands&apos; agents render ads with your face only on your licence terms, and pay per render straight to your wallet.</p>
           </div>
           <div className="chips">
             {active.length ? <span className="chip lime">● Listed</span> : <span className="chip">No active licence</span>}
-            <span className="chip amber">Synthetic faces only (demo)</span>
+            {me && <span className="chip">{me.niche}</span>}
+            {me ? (me.synthetic ? <span className="chip violet" title={SYNTHETIC_NOTE}>Synthetic · AI-generated</span> : <span className="chip lime">Real creator · own photo, with consent</span>) : <span className="chip amber">Synthetic faces only (demo)</span>}
             <a className="chip sky" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">Terms on Celo ↗</a>
             <a className="chip violet" href={addrUrl(address)} target="_blank" rel="noreferrer">Paid to {short(address)} ↗</a>
           </div>

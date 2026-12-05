@@ -62,6 +62,7 @@ function Hero() {
         <a href="/" className="logo">FACEPRINT</a>
         <nav aria-label="Main">
           <a href="#how">How it works</a>
+          <a href="/creators">Creators</a>
           <a href="/dashboard?role=brand">For brands</a>
           <a href="/verify">Verify</a>
         </nav>

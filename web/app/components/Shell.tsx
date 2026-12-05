@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useConnect } from "wagmi";
 import { CHAIN_NAME, short } from "../lib/config";
+import { profileOf } from "../lib/creators";
 import { useFaceprintAccount } from "./useAccount";
 
 export const NET_LABEL = CHAIN_NAME === "celo" ? "Celo mainnet" : "Celo Sepolia testnet";
@@ -104,6 +105,7 @@ export const IconArrow = ({ left }: { left?: boolean }) => (
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/creators", label: "Creators" },
   { href: "/verify", label: "Verify" },
   { href: "/#how", label: "How it works" },
 ];
@@ -131,14 +133,15 @@ function AccountMenu() {
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
   if (!isConnected || !address) return <ConnectButtons kind="k-lime" />;
+  const me = profileOf(address);
   const go = (r: Role) => router.push(r === "brand" ? "/dashboard?role=brand" : "/dashboard");
   const onDash = path === "/dashboard";
   return (
     <span className="acct">
       <span className="who">
-        <span className="av" aria-hidden="true">{address.slice(2, 3).toUpperCase()}</span>
+        {me ? <span className="av img" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={me.face} alt="" /></span> : <span className="av" aria-hidden="true">{address.slice(2, 3).toUpperCase()}</span>}
         <span>
-          <div className="name mono" data-testid="account" style={{ fontFamily: "var(--body)" }}>{short(address)}</div>
+          <div className="name" data-testid="account" title={address}>{me?.name ?? short(address)}</div>
           <div className="role">{role === "brand" && onDash ? "Brand workspace" : "Creator profile"}</div>
         </span>
       </span>
@@ -180,8 +183,8 @@ export function Footer() {
           </div>
         </div>
         <div className="bot">
-          <span><a href="/#how">How it works</a><a href="/dashboard">Dashboard</a><a href="/verify">Verify</a></span>
-          <span>Faceprint · synthetic faces only in this demo</span>
+          <span><a href="/#how">How it works</a><a href="/creators">Creators</a><a href="/dashboard">Dashboard</a><a href="/verify">Verify</a></span>
+          <span>Faceprint · Celo Sepolia demo · synthetic creators are labelled</span>
         </div>
       </div>
     </footer>

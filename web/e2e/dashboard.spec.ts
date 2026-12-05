@@ -32,6 +32,15 @@ test("landing page is the same for everyone and opens the app", async ({ page })
   await expect(page.getByTestId("connect-card")).toBeVisible();
 });
 
+test("creators page lists the author and the synthetic creators with live licences", async ({ page }) => {
+  await page.goto("/creators");
+  const list = page.getByTestId("creators");
+  for (const n of ["Rohit Shukla", "Asha", "Maya Lindqvist"]) await expect(list.locator(`[data-creator="${n}"]`)).toContainText("Open to requests");
+  await expect(list.locator('[data-creator="Asha"]')).toContainText("Synthetic · AI-generated");
+  await expect(list.locator('[data-creator="Rohit Shukla"]')).toContainText("own photo, with consent");
+  await page.screenshot({ path: `${SHOTS}creators.png`, fullPage: true });
+});
+
 test("anonymous bot is refused before any 402", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByTestId("anon").click();
