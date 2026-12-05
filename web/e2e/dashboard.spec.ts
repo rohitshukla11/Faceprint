@@ -25,6 +25,16 @@ test("anonymous bot is refused before any 402", async ({ page }) => {
   await expect(r).toContainText("unverified_agent");
   await expect(r).toContainText("no 402 issued");
   await expect(r.locator('[data-step="self"]')).toHaveAttribute("data-state", "fail");
+  await page.screenshot({ path: `${SHOTS}landing.png`, fullPage: true });
+});
+
+test("creator tab shows earnings and licences from the chain (read-only)", async ({ page }) => {
+  await injectWallet(page, "CREATOR_TEST_PRIVATE_KEY");
+  await connectAndSignIn(page);
+  await expect(page.getByTestId("creator-tab")).toBeVisible();
+  await expect(page.getByTestId("licences")).toContainText("Licence #4");
+  await expect(page.getByTestId("earned")).not.toHaveText("0 USDC");
+  await page.screenshot({ path: `${SHOTS}creator-tab.png`, fullPage: true });
 });
 
 test("verify page finds a receipt by settle tx and by renderHash", async ({ page }) => {
@@ -83,7 +93,7 @@ test("creator: create licence, consent + upload a synthetic photo, revoke delete
   page.once("dialog", (d) => d.accept());
   await page.getByTestId(`revoke-${id}`).click();
   await expect(page.getByTestId("last-result")).toContainText(`Licence #${id} revoked. Reference photos deleted: 1.`, { timeout: 120_000 });
-  await expect(page.locator(`tr[data-licence="${id}"]`)).toContainText("revoked");
+  await expect(page.locator(`[data-licence="${id}"]`)).toContainText("revoked");
   await expect(page.getByTestId(`photos-${id}`)).toHaveText("0");
 });
 
