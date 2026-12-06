@@ -49,6 +49,60 @@ with a persisted daily cap that cannot be set above 20 images or $1 a day, and
 always prompts for a synthetic adult who does not exist. It has not been turned
 on: it needs the user's "confirm" before the first billable call.
 
+## Video (`media: "video"`)
+
+A video is a 4-second, 720p, 9:16 clip made by Google Gemini Omni Flash
+(`VIDEO_MODEL`, default `gemini-omni-1.2-flash`) in one synchronous call
+(Interactions API, `image_to_video`, aborted after 90 s, no polling).
+
+1. The licensed image is rendered first, through every check above.
+2. That **generated ad image** is the clip's first frame. The creator's
+   reference photos are never sent to the video model.
+3. `renderHash = keccak256(MP4 bytes)`; `promptHash` and the format are kept.
+   The receipt says `media: "video"`, `contentLabel: "AI-generated · licensed
+   likeness"`, `firstFrameHash`, the model and the measured cost. The clip is
+   stored byte for byte, so Omni's C2PA and SynthID metadata are untouched.
+
+**Terms.** Video is not a format bit on-chain: the registry knows aspect ratios
+only, and a new bit would need a redeploy. The licence data document (the JSON
+already hashed on-chain with the do-not list) carries
+`video: {allowed, multiplier}`. A document without it forbids video, so existing
+licences keep their exact bytes and hashes. Video price = `pricePerRender ×
+multiplier` (default 3×). `pay` and `settleDirect` accept it because they only
+check `amount >= pricePerRender`, and both x402 schemes quote it.
+
+**When the model refuses** (for example a real-face filter), nothing is settled
+for the video. The response is a new 402 offering a **motion preview**: a slow
+push-in on the licensed image, made locally with `ffmpeg-static` and labelled
+"Motion preview, not AI video". It costs the image price only; the client
+retries with `{previewId}`. An escrow job paid for the video is refunded.
+
+**On error or timeout**, the response is 502 `video_failed` with `charged: false`:
+- **exact:** the authorization is never settled, so nothing moves.
+- **escrow:** the job is queued for `FaceprintRegistry.refund(jobId)`, which the
+  service calls once the registry allows it (`REFUND_DELAY`, 30 min). The payer
+  may call it too.
+
+**Caps.** Persisted per UTC day: at most 4 billable videos, and at most $2 of
+total generation spend (images and videos together). The service checks them
+before quoting, and stops at the cap.
+
+**Storage.** Videos never go in Upstash.
+- **Locally:** `DATA_DIR/videos` (outside the repo, mode 0700), served by
+  `GET /video/:token` with 5-minute HMAC links.
+- **Hosted:** `VIDEO_STORE=r2` uses a private Cloudflare R2 bucket
+  (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`).
+  Its free tier is 10 GB-month, 1M writes and 10M reads a month, with no egress
+  fee. Every upload, read and delete uses a SigV4 presigned URL; read links last
+  5 minutes.
+- **On revoke:** the licence's videos are deleted with its reference photos, and
+  their links stop working.
+
+**Real calls.** Only with `VIDEO_REAL=1` and `GEMINI_API_KEY`; otherwise a local
+ffmpeg stand-in (`mock-video`) is used. The list price is $12 per 1M output
+tokens, about 5,792 tokens per second at 720p, so about $0.07 per second or
+$0.28 per clip. Cost is measured from the response's usage when present.
+
 ## Run
 
 ```bash

@@ -53,6 +53,8 @@ export const displayName = (a?: string | null) => { const p = profileOf(a); retu
 export type Licence = {
   id: string; pricePerRender: string; renderCap: number; renderCount: number; formats: string[]; expiry: number; revoked: boolean;
   earnedAtomic: string; renders: number; photos: number; registerTx: string;
+  /** from the licence data document (hash-checked by the service); absent = no video */
+  video?: { allowed: boolean; multiplier: number };
 };
 export type CreatorEntry = { profile: Profile; licences: Licence[]; active?: Licence };
 

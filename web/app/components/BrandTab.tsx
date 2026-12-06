@@ -12,6 +12,8 @@ import { NET, REGISTRY, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../
 import * as altana from "../lib/altana";
 import { registerIdentity, sendCelo, setAgentWallet, transferToken } from "../lib/tx";
 import { Steps, type Step } from "./Steps";
+import { LabelledVideo } from "./Media";
+import { videoPrice } from "@faceprint/chain/dnl";
 import { useCreators } from "../lib/creators";
 
 export const MANAGED_NOTICE =
@@ -24,7 +26,11 @@ type Agent = {
   selfRegistration?: { url: string; expiresAt: string };
   status: { self: { verified: boolean; selfAgentId?: string }; erc8004: { owner?: Address; wallet?: Address }; budget?: { limit: string; spent: string }; sessionLive: boolean };
 };
-type Receipt = { receiptId: string; licenceId: string; amount: string; format: string; label: string; txHash: string; renderHash: string; scheme: string; payer: string };
+type Receipt = {
+  receiptId: string; licenceId: string; amount: string; format: string; label: string; txHash: string; renderHash: string; scheme: string; payer: string;
+  media?: string; contentLabel?: string; videoModel?: string; videoUrl?: string;
+};
+type Brief = { licenceId: string; format: string; prompt: string; media?: "image" | "video" };
 type Run = (n: string, fn: () => Promise<void>) => Promise<void>;
 type Note = (n: { text: string; tx?: string }) => void;
 type RenderResult = { status: number; body?: any; payTx?: string };
@@ -62,7 +68,7 @@ export function BrandTab({ address, token }: { address: Address; token: string }
     setBusy(undefined);
   };
 
-  const render = async (agent: Agent, body: { licenceId: string; format: string; prompt: string }) => {
+  const render = async (agent: Agent, body: Brief) => {
     setRendering(true); setSteps([]); setResult(undefined);
     try {
       await sse(`/brand/agents/${agent.id}/render`, body, token, (ev, d) => {
@@ -152,10 +158,11 @@ export function BrandTab({ address, token }: { address: Address; token: string }
                 {receipts.map((r) => (
                   <article className="tile" key={r.receiptId}>
                     <div className="top"><b>Receipt #{r.receiptId}</b><span className={`status ${r.label === "self-paid" ? "amber" : "ok"}`}>{r.label}</span></div>
+                    {r.videoUrl && <LabelledVideo src={r.videoUrl} label={r.contentLabel} testId={`receipt-video-${r.receiptId}`} />}
                     <span className="amt">{fmtToken(r.amount)}</span>
                     <dl className="facts">
                       <div><dt>Licence</dt><dd>#{r.licenceId}</dd></div>
-                      <div><dt>Format</dt><dd>{r.format}</dd></div>
+                      <div><dt>Format</dt><dd>{r.media === "video" ? `video ${r.format}` : r.media === "motion-preview" ? "motion preview" : r.format}</dd></div>
                       <div><dt>Paid by</dt><dd>{r.scheme === "exact" ? "x402" : "escrow"}</dd></div>
                     </dl>
                     <span className="acts">
@@ -336,14 +343,25 @@ function SessionCard(p: { agent: Agent; token: string; adminKey: Hex | null; bus
   );
 }
 
-function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: { licenceId: string; format: string; prompt: string }) => void }) {
+export const DEMO_IMAGE_BRIEF = "9:16 ad: the creator running along a riverside path at sunrise, motion, bright morning light, tagline 'Run your city'";
+export const DEMO_VIDEO_BRIEF = `${DEMO_IMAGE_BRIEF}. Video: the runner keeps running toward the camera along the river, steady stride, 4 seconds`;
+
+function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void }) {
   const [licence, setLicence] = useState("");
   const [format, setFormat] = useState("9:16");
   const { entries } = useCreators();
   const open = (entries ?? []).filter((e) => e.active);
   // /creators links here with ?licence=<id>
   useEffect(() => { const l = new URLSearchParams(window.location.search).get("licence"); if (l) setLicence(l); }, []);
-  const [prompt, setPrompt] = useState("Vertical social ad for a neighbourhood cafe: the model holds a fresh flat white at the counter, morning light, warm tones, space for a headline at the top");
+  const [prompt, setPrompt] = useState(DEMO_IMAGE_BRIEF);
+  const lic = (entries ?? []).flatMap((e) => e.licences).find((l) => l.id === licence);
+  const video = format === "video";
+  const videoOk = !!lic?.video?.allowed;
+  const pickFormat = (f: string) => {
+    setFormat(f);
+    if (f === "video" && prompt === DEMO_IMAGE_BRIEF) setPrompt(DEMO_VIDEO_BRIEF);
+    if (f !== "video" && prompt === DEMO_VIDEO_BRIEF) setPrompt(DEMO_IMAGE_BRIEF);
+  };
   return (
     <section id="brief" className="limepanel" aria-label="Brief your agent">
       <div>
@@ -363,13 +381,19 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: { licenceId: st
           <a className="small" href="/creators" style={{ alignSelf: "center" }}>All creators →</a>
         </div>
       </div>
-      <label className="f">Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Morning coffee campaign for a neighbourhood café" /></label>
+      <label className="f">Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Sunrise run along the river for a local running club" /></label>
       <div className="fgrid two" style={{ maxWidth: 520 }}>
         <label className="f">Licence #<input data-testid="render-licence" value={licence} onChange={(e) => setLicence(e.target.value)} placeholder="e.g. 4" /></label>
-        <label className="f">Format<select value={format} onChange={(e) => setFormat(e.target.value)}><option>9:16</option><option>1:1</option><option>16:9</option></select></label>
+        <label className="f">Format<select data-testid="render-format" value={format} onChange={(e) => pickFormat(e.target.value)}>
+          <option>9:16</option><option>1:1</option><option>16:9</option>
+          <option value="video" disabled={!!lic && !videoOk}>Video · 9:16, 4 s{lic?.video?.allowed ? ` · ${fmtToken(videoPrice(BigInt(lic.pricePerRender), lic.video.multiplier).toString())} (×${lic.video.multiplier})` : lic ? " · not allowed by this licence" : ""}</option>
+        </select></label>
       </div>
+      {lic && <span className="small" data-testid="render-price">{video
+        ? videoOk ? `Video: ${fmtToken(videoPrice(BigInt(lic.pricePerRender), lic.video!.multiplier).toString())} = ${fmtToken(lic.pricePerRender)} × ${lic.video!.multiplier}. The licensed image is rendered first and becomes the clip's first frame. If the video model refuses, nothing is charged and a motion preview is offered at the image price.` : "This licence does not allow video."
+        : `Image: ${fmtToken(lic.pricePerRender)} per render.`}</span>}
       <span className="row" style={{ gap: 12 }}>
-        <button type="button" className="btn k-ink lg" data-testid="request-render" disabled={busy || !licence} onClick={() => onRun({ licenceId: licence, format, prompt })}>{busy ? "Your agent is working…" : "Request render"}</button>
+        <button type="button" className="btn k-ink lg" data-testid="request-render" disabled={busy || !licence || (video && !!lic && !videoOk)} onClick={() => onRun(video ? { licenceId: licence, format: "9:16", prompt, media: "video" } : { licenceId: licence, format, prompt })}>{busy ? "Your agent is working…" : video ? "Request video" : "Request render"}</button>
         <span className="small" style={{ color: "rgba(18,19,22,.7)" }}>Paid only inside your session&apos;s daily cap; refused if the brief breaks the creator&apos;s terms.</span>
       </span>
     </section>
@@ -379,6 +403,7 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: { licenceId: st
 function Activity({ steps, result, busy }: { steps: Step[]; result?: RenderResult; busy: boolean }) {
   const rc = result?.body?.receipt;
   const img = result?.body?.image;
+  const vid = result?.body?.video as { url: string; label: string } | undefined;
   const started = steps.length > 0 || !!result;
   return (
     <section className="inkpanel" aria-label="Agent activity">
@@ -394,11 +419,13 @@ function Activity({ steps, result, busy }: { steps: Step[]; result?: RenderResul
       {result && result.status !== 200 && <div className="errbox" data-testid="render-error">{result.body?.reason ?? result.body?.statement ?? result.body?.error ?? `status ${result.status}`}</div>}
       {rc && (
         <div className="stack" style={{ gap: 12 }} data-testid="render-result">
-          {img && <img className="render" src={`data:${img.mime};base64,${img.base64}`} alt="render (synthetic)" />}
+          {vid ? <LabelledVideo src={vid.url} label={vid.label} testId="render-video" />
+            : img && <img className="render" src={`data:${img.mime};base64,${img.base64}`} alt="render (synthetic)" />}
           <dl className="kv">
             <dt>Label</dt><dd><span className="status lime" data-testid="render-label">{rc.label}</span></dd>
             <dt>Amount</dt><dd>{fmtToken(rc.amount)}</dd>
             <dt>Renderer</dt><dd>{rc.renderer}{rc.renderCostUsd ? ` · $${rc.renderCostUsd}` : ""}</dd>
+            {rc.media && rc.media !== "image" && <><dt>Video</dt><dd data-testid="render-media">{rc.media === "motion-preview" ? "motion preview, not AI video" : rc.videoModel}{rc.videoCostUsd ? ` · $${rc.videoCostUsd}` : ""}</dd></>}
             <dt>Pay tx</dt><dd className="mono">{result!.payTx ? <a href={txUrl(result!.payTx)} target="_blank" rel="noreferrer">{short(result!.payTx)}</a> : "—"}</dd>
             <dt>Settle tx</dt><dd className="mono"><a href={txUrl(rc.txHash)} target="_blank" rel="noreferrer">{short(rc.txHash)}</a></dd>
             <dt>renderHash</dt><dd className="mono"><a href={`/verify?q=${rc.renderHash}`}>{short(rc.renderHash)}</a></dd>

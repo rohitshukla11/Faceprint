@@ -8,7 +8,7 @@
  *   … licence -- revoke --id=1 [--send]
  *   --as=creator-test   act as the Sepolia second person instead of the user's account
  * Do-not list: --dnl-categories=politics,alcohol,gambling,minors (default) and
- * --dnl-keywords="energy drink,rival brand"; stored on-chain as a data: URI with
+ * --dnl-keywords="energy drink,rival brand"; --video=3 allows video at 3× the price; stored on-chain as a data: URI with
  * its keccak256, which the render service checks before matching prompts.
  *
  * Synthetic faces only: the do-not list and URI here describe a synthetic persona.
@@ -48,7 +48,9 @@ if (cmd === "register") {
   const categories = split(arg("dnl-categories", "politics,alcohol,gambling,minors"));
   const bad = categories.filter((c) => !(c in DNL_CATEGORIES));
   if (bad.length) throw new Error(`unknown do-not-list categories: ${bad.join(",")} (known: ${Object.keys(DNL_CATEGORIES).join(",")})`);
-  const dnl = encodeDoNotList({ categories: categories as (keyof typeof DNL_CATEGORIES)[], keywords: split(arg("dnl-keywords")) });
+  // --video=3 allows 4 s 9:16 videos at price × 3 (licence data document); omitted = no video
+  const video = arg("video") ? { allowed: true, multiplier: Number(arg("video")) } : undefined;
+  const dnl = encodeDoNotList({ categories: categories as (keyof typeof DNL_CATEGORIES)[], keywords: split(arg("dnl-keywords")), ...(video ? { video } : {}) });
   const args = [net.token.address, price, cap, formats, dnl.hash, dnl.uri, expiry] as const;
   const gas = await pub.estimateGas({ account: user, to: registry, data: tagData(encodeFunctionData({ abi: faceprintRegistryAbi, functionName: "registerLicence", args })) });
   console.log(JSON.stringify({ cmd, creator: user, registry, token: `${net.token.symbol} ${net.token.address}`, priceAtomic: price.toString(), cap, formats, expiry: expiry.toString(), doNotList: dnl.json, doNotListHash: dnl.hash,

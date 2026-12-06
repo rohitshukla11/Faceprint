@@ -7,6 +7,8 @@ mkdirSync(SHOTS, { recursive: true });
 // receipt #2 on Sepolia: creator-test's licence #4 paid by the brand's Altana escrow
 const KNOWN_SETTLE = "0x45cbef384d0553c70effa1e4ad2bef03e9a9c5efe9a64e4da46fcfc266d3dc50";
 const RENDER_LICENCE = process.env.E2E_RENDER_LICENCE ?? "4";
+// licence #9: synthetic Asha, 0.02 per image, video allowed at 3x (licence data document)
+const VIDEO_LICENCE = process.env.E2E_VIDEO_LICENCE ?? "9";
 
 async function connectAndSignIn(page: Page) {
   await page.goto("/dashboard");
@@ -82,7 +84,7 @@ test("brand tab: managed agent with Self ID, ERC-8004, live session, budget, lab
   await expect(page.getByTestId("self-status")).toContainText("Self agent #269");
   await expect(page.getByTestId("erc8004-status")).toContainText("#1231");
   await expect(page.getByTestId("session-live")).toContainText("FaceprintRegistry.pay");
-  await expect(page.getByTestId("budget")).toContainText("of 0.03 USDC");
+  await expect(page.getByTestId("budget")).toContainText(/of 0\.1 USDC/);
   await expect(page.getByTestId("receipts")).toContainText("paid by brand");
   await page.getByTestId("quote-revoke").click();
   await expect(page.getByTestId("quote")).toContainText(/Revoke costs about [0-9.]+ CELO/);
@@ -133,12 +135,38 @@ test("brand: request a render, live steps, paid by brand", async ({ page }) => {
   await page.screenshot({ path: `${SHOTS}brand-render.png`, fullPage: true });
 });
 
+test("creators page shows each licence's video terms", async ({ page }) => {
+  await page.goto("/creators");
+  await expect(page.getByTestId(`video-price-${VIDEO_LICENCE}`)).toContainText("0.06 USDC (×3)");
+});
+
+test("brand: request a video, live steps incl. generating video, labelled clip, verifiable by its renderHash", async ({ page }) => {
+  test.skip(!process.env.E2E_VIDEO, "pays 0.06 test USDC from the Altana session on Sepolia: run with E2E_VIDEO=1");
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
+  await connectAndSignIn(page);
+  await page.getByTestId("tab-brand").click();
+  await page.getByTestId("render-licence").fill(VIDEO_LICENCE);
+  await page.getByTestId("render-format").selectOption("video");
+  await expect(page.getByTestId("render-price")).toContainText("0.06 USDC = 0.02 USDC × 3");
+  await page.getByTestId("request-render").click();
+  const steps = page.getByTestId("steps");
+  for (const s of ["self", "quote", "pay", "render", "video", "receipt"]) await expect(steps.locator(`[data-step="${s}"]`)).toHaveAttribute("data-state", "ok", { timeout: 180_000 });
+  await expect(page.getByTestId("render-video")).toContainText("AI-generated · licensed likeness");
+  await expect(page.getByTestId("render-label")).toHaveText("paid by brand");
+  await page.screenshot({ path: `${SHOTS}brand-video.png`, fullPage: true });
+  const renderHash = (await page.getByTestId("render-result").locator('a[href^="/verify?q="]').getAttribute("href"))!.split("=")[1]!;
+  await page.goto(`/verify?q=${renderHash}`);
+  await expect(page.getByTestId("verify-media")).toContainText("AI-generated · licensed likeness");
+  await expect(page.getByTestId("verify-result")).toContainText("video, 9:16, 4 s");
+  await page.screenshot({ path: `${SHOTS}verify-video.png`, fullPage: true });
+});
+
 test("brand: over the daily cap, the account blocks the agent's pay", async ({ page }) => {
   test.skip(!process.env.E2E_OVERCAP, "run with E2E_OVERCAP=1 once today's session cap is spent");
   await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
-  await expect(page.getByTestId("budget")).toContainText("0.03 USDC of 0.03 USDC");
+  await expect(page.getByTestId("budget")).toContainText(/(0\.1|0\.0[89]) USDC of 0\.1 USDC/);
   await page.getByTestId("render-licence").fill(RENDER_LICENCE);
   await page.getByTestId("request-render").click();
   const steps = page.getByTestId("steps");

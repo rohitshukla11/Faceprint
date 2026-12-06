@@ -41,15 +41,18 @@ export function Verify() {
           <div className="chips">
             <span className="status lime">on-chain receipt</span>
             {r.tagged ? <span className="status ok">attribution tag verified</span> : null}
+            {r.service?.media && r.service.media !== "image" && <span className="status amber" data-testid="verify-media">{r.service.contentLabel ?? r.service.media}</span>}
             <span className="status" data-testid="verify-label">{r.service?.label ?? (rc.selfPaid ? "self-paid" : "paid by brand")}</span>
           </div>
           <dl className="kv">
             <dt>Licence</dt><dd>#{rc.licenceId} by <span className="mono">{rc.creator}</span></dd>
             <dt>Paid</dt><dd>{fmtToken(rc.amount)} by <span className="mono">{rc.payer}</span> ({rc.scheme === "exact" ? "x402 exact" : "escrow"})</dd>
-            <dt>Format</dt><dd>{rc.format}</dd>
+            <dt>Format</dt><dd>{r.service?.media === "video" ? `video, ${rc.format}, 4 s` : r.service?.media === "motion-preview" ? `motion preview (not AI video), ${rc.format}` : rc.format}</dd>
             <dt>renderHash</dt><dd className="mono" data-testid="verify-renderhash">{rc.renderHash}</dd>
+            {r.service?.firstFrameHash && <><dt>First frame</dt><dd className="mono">{r.service.firstFrameHash} <span className="small muted">(the licensed image the clip starts from; renderHash is keccak256 of the MP4)</span></dd></>}
             <dt>promptHash</dt><dd className="mono">{rc.promptHash}</dd>
             {r.service?.renderer && <><dt>Renderer</dt><dd>{r.service.renderer}{r.service.renderCostUsd ? ` · $${r.service.renderCostUsd}` : ""}</dd></>}
+            {r.service?.videoModel && <><dt>Video model</dt><dd>{r.service.videoModel}{r.service.videoCostUsd ? ` · $${r.service.videoCostUsd}` : ""}</dd></>}
             <dt>Settle tx</dt><dd className="mono"><a href={txUrl(rc.txHash)} target="_blank" rel="noreferrer">{short(rc.txHash)} ↗</a></dd>
             {r.service?.paymentTx && <><dt>Payment tx</dt><dd className="mono"><a href={txUrl(r.service.paymentTx)} target="_blank" rel="noreferrer">{short(r.service.paymentTx)} ↗</a></dd></>}
           </dl>

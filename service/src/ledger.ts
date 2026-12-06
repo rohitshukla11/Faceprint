@@ -4,7 +4,7 @@
  * registration status, ERC-8004 identity, and an Altana session's spend today.
  * Everything here is public chain data; nothing is signed or sent.
  */
-import { faceprintRegistryAbi, FORMAT, identityRegistryAbi, NETWORKS, verifyTagged, type ChainName } from "@faceprint/chain";
+import { faceprintRegistryAbi, FORMAT, identityRegistryAbi, loadDoNotList, NETWORKS, verifyTagged, videoTermsOf, type ChainName, type VideoTerms } from "@faceprint/chain";
 import { keyHashForSessionOrKey, spendInfosAbi } from "@faceprint/chain/altana";
 import { pad, parseAbi, parseEventLogs, type Address, type Hash, type Hex, type PublicClient } from "viem";
 
@@ -18,6 +18,8 @@ const eq = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLow
 export type LicenceRow = {
   id: string; creator: Address; pricePerRender: string; renderCap: number; renderCount: number; formats: string[];
   expiry: number; revoked: boolean; doNotListURI: string; registerTx: Hash; earnedAtomic: string; renders: number;
+  /** video terms from the licence data document (verified against its on-chain hash); absent if unreadable */
+  video?: VideoTerms;
 };
 export type ReceiptRow = {
   receiptId: string; licenceId: string; payer: Address; amount: string; format: string; renderHash: Hex; promptHash: Hex;
@@ -81,11 +83,13 @@ export class ChainLedger implements Ledger {
       const id = r.args.licenceId as bigint;
       const l = await this.pub.readContract({ address: this.registry, abi: faceprintRegistryAbi, functionName: "getLicence", args: [id] });
       const mine = settled.filter((s) => s.args.licenceId === id);
+      const video = await loadDoNotList(l.doNotListURI, l.doNotListHash).then(videoTermsOf, () => undefined);
       return {
         id: id.toString(), creator: l.creator, pricePerRender: l.pricePerRender.toString(), renderCap: Number(l.renderCap), renderCount: Number(l.renderCount),
         formats: Object.entries(FORMAT).filter(([, bit]) => (Number(l.formats) & bit) !== 0).map(([n]) => n),
         expiry: Number(l.expiry), revoked: l.revoked, doNotListURI: l.doNotListURI, registerTx: r.transactionHash,
         earnedAtomic: mine.reduce((s, x) => s + (x.args.amount as bigint), 0n).toString(), renders: mine.length,
+        ...(video ? { video } : {}),
       };
     })).then((rows) => rows.sort((a, b) => Number(b.id) - Number(a.id)));
   }

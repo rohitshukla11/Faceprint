@@ -137,6 +137,18 @@
       "expiry": "1797098646",
       "tx": "0x0eae32f272f7546c55d0c6c3fbd144fc20d62000c3af2197e93ee74f36104aa4",
       "synthetic": true
+    },
+    {
+      "id": "9",
+      "registry": "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a",
+      "creator": "0x84278A4a70e93E2a3A37E91239eC7e425664779B",
+      "as": "creator-test",
+      "priceAtomic": "20000",
+      "cap": 10,
+      "formats": 7,
+      "expiry": "1797774138",
+      "tx": "0xf9bee4282e2ca30fbd445e5e2572f16ade0bbeca86f9743b817c0b950f33bc06",
+      "synthetic": true
     }
   ]
 }

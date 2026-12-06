@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useSignMessage } from "wagmi";
-import { DNL_CATEGORIES, encodeDoNotList, type DnlCategory } from "@faceprint/chain/dnl";
+import { DEFAULT_VIDEO_MULTIPLIER, DNL_CATEGORIES, encodeDoNotList, videoPrice, type DnlCategory } from "@faceprint/chain/dnl";
 import { consentMessage, mediaHash } from "@faceprint/chain/consent";
 import { FORMAT } from "@faceprint/chain/registry";
 import { parseUnits } from "viem";
@@ -12,7 +12,7 @@ import { SYNTHETIC_NOTE, profileOf } from "../lib/creators";
 
 type Licence = {
   id: string; pricePerRender: string; renderCap: number; renderCount: number; formats: string[]; expiry: number; revoked: boolean;
-  earnedAtomic: string; renders: number; photos: number; registerTx: string;
+  earnedAtomic: string; renders: number; photos: number; registerTx: string; video?: { allowed: boolean; multiplier: number };
 };
 const DEFAULT_DNL: DnlCategory[] = ["alcohol", "gambling", "minors", "politics"];
 
@@ -34,11 +34,17 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
   const [dnl, setDnl] = useState<DnlCategory[]>(DEFAULT_DNL);
   const [keywords, setKeywords] = useState("");
   const [days, setDays] = useState(30);
+  const [videoOk, setVideoOk] = useState(true);
+  const [multiplier, setMultiplier] = useState(String(DEFAULT_VIDEO_MULTIPLIER));
+  const videoOn = videoOk && formats.includes("9:16");
 
   const create = async () => {
     setErr(undefined); setBusy("create");
     try {
-      const list = encodeDoNotList({ categories: dnl, keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean) });
+      const list = encodeDoNotList({
+        categories: dnl, keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean),
+        video: { allowed: videoOn, multiplier: Number(multiplier) },
+      });
       const r = await registerLicence({
         priceAtomic: parseUnits(price, NET.token.decimals), cap, formats: formats.reduce((s, f) => s | FORMAT[f as keyof typeof FORMAT], 0),
         dnlHash: list.hash, dnlUri: list.uri, expiry: BigInt(Math.floor(Date.now() / 1000) + days * 86400),
@@ -122,10 +128,20 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
             </div>
           </div>
           <div className="fgroup">
+            <span>Video</span>
+            <div className="checks">
+              <label><input type="checkbox" data-testid="video-allowed" checked={videoOk} disabled={!formats.includes("9:16")} onChange={(e) => setVideoOk(e.target.checked)} />Allow 4-second 9:16 video ads</label>
+              <label>Video price ×<input data-testid="video-multiplier" style={{ width: 64, marginLeft: 6 }} inputMode="decimal" value={multiplier} disabled={!videoOn} onChange={(e) => setMultiplier(e.target.value)} /></label>
+              <span className="small muted">{videoOn && /^\d+(\.\d{1,2})?$/.test(multiplier) && Number(multiplier) >= 1 && Number(multiplier) <= 10 && /^\d+(\.\d+)?$/.test(price)
+                ? `= ${fmtToken(videoPrice(parseUnits(price, NET.token.decimals), Number(multiplier)).toString())} per video`
+                : videoOn ? "multiplier 1 to 10" : "no video"}</span>
+            </div>
+          </div>
+          <div className="fgroup">
             <span>Never use my face for</span>
             <div className="checks">
               {(Object.keys(DNL_CATEGORIES) as DnlCategory[]).map((c) => (
-                <label key={c}><input type="checkbox" checked={dnl.includes(c)} onChange={(e) => setDnl(e.target.checked ? [...dnl, c] : dnl.filter((x) => x !== c))} />{c}</label>
+                <label key={c}><input type="checkbox" checked={dnl.includes(c)} onChange={(e) => setDnl(e.target.checked ? [...dnl, c] : dnl.filter((x) => x !== c))} />{c === "claims" ? "medical or performance claims" : c}</label>
               ))}
             </div>
           </div>
@@ -157,7 +173,7 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
                         {l.revoked ? <span className="status bad">revoked</span> : expired ? <span className="status">expired</span> : <span className="status ok">active</span>}
                       </span>
                       <span className="d">
-                        {fmtToken(l.pricePerRender)} per render · {l.renderCount}/{l.renderCap} used · {l.formats.join(" ")} · earned {fmtToken(l.earnedAtomic)} · photos <span data-testid={`photos-${l.id}`}>{l.photos}</span> · until {new Date(l.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                        {fmtToken(l.pricePerRender)} per render · {l.renderCount}/{l.renderCap} used · {l.formats.join(" ")}{l.video?.allowed ? ` · video ×${l.video.multiplier}` : " · no video"} · earned {fmtToken(l.earnedAtomic)} · photos <span data-testid={`photos-${l.id}`}>{l.photos}</span> · until {new Date(l.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                       </span>
                     </span>
                     <span className="row">

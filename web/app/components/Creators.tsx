@@ -5,6 +5,7 @@
  */
 import { addrUrl, fmtToken, short, txUrl } from "../lib/config";
 import { SYNTHETIC_NOTE, useCreators, type CreatorEntry } from "../lib/creators";
+import { videoPrice } from "@faceprint/chain/dnl";
 import { AppShell } from "./Shell";
 
 const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -49,6 +50,7 @@ export function CreatorCard({ e }: { e: CreatorEntry }) {
           <>
             <dl className="cfacts">
               <div><dt>Per render</dt><dd>{fmtToken(l.pricePerRender)}</dd></div>
+              <div><dt>Video</dt><dd data-testid={`video-price-${l.id}`}>{l.video?.allowed ? `${fmtToken(videoPrice(BigInt(l.pricePerRender), l.video.multiplier).toString())} (×${l.video.multiplier})` : "not allowed"}</dd></div>
               <div><dt>Renders</dt><dd>{l.renderCount}/{l.renderCap}</dd></div>
               <div><dt>Until</dt><dd>{day(l.expiry)}</dd></div>
             </dl>
