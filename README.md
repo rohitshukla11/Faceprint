@@ -6,6 +6,11 @@ render. Consent is recorded on-chain on Celo and can be revoked at any time.
 Faceprint is the Celo build of Likeness, which exists on other chains; this
 repo is new code written from 5 Dec 2026.
 
+**Live on Celo mainnet:** https://faceprint.onrender.com. The website and the
+render service share one origin, and agents call
+`https://faceprint.onrender.com/api/render`
+([docs/HOSTING.md](docs/HOSTING.md)).
+
 There is one user account type: the same wallet can license its own face
 (creator) and run a brand agent with an Altana wallet (brand). See
 [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
@@ -18,6 +23,10 @@ There is one user account type: the same wallet can license its own face
 > #269) also paid for one image from an Altana session (0.05 USDT/day cap):
 > the over-cap video was blocked, and the session was revoked. Both mainnet
 > renders are self-paid ([docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
+> Hosted on Render since 7 Dec 2026. Agent #10302's ERC-8004 record lists the
+> API endpoint `https://faceprint.onrender.com/api`
+> ([setAgentURI](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c)). The public site renders real images under a
+> $1-a-day cap; video is off.
 
 ## Layout
 
@@ -97,7 +106,6 @@ Celo Sepolia and USDT on Celo mainnet (`packages/chain/src/networks.ts`).
 - **Per-render approval mode:** an opt-in licence setting under which each
   render (or video) waits for the creator to approve it before it is settled
   and delivered; the escrow job is refunded if the creator declines.
-- Hosting with a public https URL (MiniPay opens pages only inside its own browser).
 - Video storage on a private R2 bucket for the hosted service (the code is in place).
 
 ## Third-party licences

@@ -15,6 +15,7 @@ configured as `CELO_RPC_URL` in the gitignored `.env.celo.keys`.
 | `setTokenAllowed(USDT, true)` | deployer | [0x6270…17f4](https://celo.blockscout.com/tx/0x6270e92b754aab29a1de4e0aae0657c6dfd236c5bfce99f68c38c74eeb7417f4) |
 | `setService(0x245C…9A56, true)` | deployer | [0xf83c…5df3](https://celo.blockscout.com/tx/0xf83ca8e97c23a72982b1bdb5d0d1daf91598dc436929d464a0c84807703a5df3) |
 | faceprint-service ERC-8004 `register` → **agent #10302** | service `0x245C…9A56` | [0x971d…f261](https://celo.blockscout.com/tx/0x971d2e3793d7aecf7d9cad3c395cd4da3e2fc9900cec1e6fe324199ab647f261) |
+| 7 Dec: #10302 `setAgentURI`, adds the API endpoint `https://faceprint.onrender.com/api`; other fields unchanged | service `0x245C…9A56` | [0xc724…cc9c](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c) |
 
 - **FaceprintRegistry:** [`0xdd89ee7a92155fcde9a28b10f592f046ed1b4773`](https://celo.blockscout.com/address/0xdd89ee7a92155fcde9a28b10f592f046ed1b4773), owner `0xefE623Bf038d11dA4Ef6AE2dd82107f805580A17`, token USDT `0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e`, service `0x245CC5c35388842454faf172172b2b4031Aa9A56`.
 - **faceprint-service:** ERC-8004 agent #10302 on `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`; its owner, `0x245C…9A56`, is the entry's agent wallet.

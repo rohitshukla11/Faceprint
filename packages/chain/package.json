@@ -30,7 +30,8 @@
     "seed:creators": "tsx scripts/seed-creators.ts",
     "fund:mainnet": "tsx scripts/fund-mainnet.ts",
     "swap:mainnet": "tsx scripts/swap-mainnet.ts",
-    "altana:mainnet": "tsx scripts/altana-mainnet.ts"
+    "altana:mainnet": "tsx scripts/altana-mainnet.ts",
+    "set:endpoint": "tsx scripts/set-endpoint.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.2.0",

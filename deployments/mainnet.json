@@ -29,7 +29,9 @@
       "erc8004AgentId": "10302",
       "registerTx": "0x971d2e3793d7aecf7d9cad3c395cd4da3e2fc9900cec1e6fe324199ab647f261",
       "self": true,
-      "tagVerified": true
+      "tagVerified": true,
+      "endpointTx": "0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c",
+      "endpoint": "https://faceprint.onrender.com/api"
     },
     "brand-agent": {
       "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
@@ -111,7 +113,7 @@
         "renderer": "gemini:gemini-2.5-flash-image",
         "renderCostUsd": "0.0388",
         "media": "image",
-        "contentLabel": "AI-generated \u00b7 licensed likeness"
+        "contentLabel": "AI-generated · licensed likeness"
       },
       "checks": {
         "settleDirectTagged": true,
@@ -155,7 +157,7 @@
     "overCap": {
       "amount": "0.06",
       "result": "blocked: spend_limit_exceeded",
-      "statement": "This session key's spending limit does not cover this in USD\u20ae.",
+      "statement": "This session key's spending limit does not cover this in USD₮.",
       "tx": null
     },
     "revoke": {
