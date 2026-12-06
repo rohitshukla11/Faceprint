@@ -97,6 +97,12 @@ test("brand tab: managed agent with Self ID, ERC-8004, live session, budget, lab
   await page.getByTestId(`use-licence-${VIDEO_LICENCE}`).click();
   await expect(page.getByTestId("licence-summary")).toContainText(/Licensing Asha's face under licence #9: 0\.02 USDC per image, video 0\.06 USDC, no alcohol \/ medical claims \/ politics, expires \d+ \w+ \d{4}\./);
   await expect(page.getByTestId("request-render")).toBeEnabled();
+  // the format menu says image or video, the shape, and the price
+  const fmt = page.getByTestId("render-format");
+  await expect(fmt.locator('option[value="9:16"]')).toHaveText("Image · portrait 9:16 · 0.02 USDC");
+  await expect(fmt.locator('option[value="1:1"]')).toHaveText("Image · square 1:1 · 0.02 USDC");
+  await expect(fmt.locator('option[value="16:9"]')).toHaveText("Image · landscape 16:9 · 0.02 USDC");
+  await expect(fmt.locator('option[value="video"]')).toHaveText("Video · portrait 9:16, 4 s · 0.06 USDC (image price ×3)");
   await page.getByTestId("quote-revoke").click();
   await expect(page.getByTestId("quote")).toContainText(/Revoke costs about [0-9.]+ CELO/);
   await page.screenshot({ path: `${SHOTS}brand-tab.png`, fullPage: true });

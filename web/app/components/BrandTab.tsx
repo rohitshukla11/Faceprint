@@ -17,6 +17,9 @@ import { videoPrice } from "@faceprint/chain/dnl";
 import { licenceState, useCreators } from "../lib/creators";
 import { LicencePicker, licenceSummary, type Picked } from "./LicencePicker";
 
+/** image formats in the brief, with their shape in words */
+const IMAGE_FORMATS = [["9:16", "portrait"], ["1:1", "square"], ["16:9", "landscape"]] as const;
+
 export const MANAGED_NOTICE =
   "Your brand agent runs on the Faceprint service as a managed agent: its keys sit on the service. It can only spend inside the Altana session you grant from your own wallet (USDC.approve + FaceprintRegistry.pay, up to your daily cap, until expiry), and you can revoke that session at any time.";
 
@@ -400,8 +403,18 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
       <label className="f">Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Sunrise run along the river for a local running club" /></label>
       <div className="fgrid two" style={{ maxWidth: 520 }}>
         <label className="f">Format<select data-testid="render-format" value={format} onChange={(e) => pickFormat(e.target.value)}>
-          {["9:16", "1:1", "16:9"].map((f) => <option key={f} value={f} disabled={!!lic && !lic.formats.includes(f)}>{f}{lic && !lic.formats.includes(f) ? " · not in this licence" : ""}</option>)}
-          <option value="video" disabled={!!lic && !videoOk}>Video · 9:16, 4 s{lic?.video?.allowed ? ` · ${fmtToken(videoPrice(BigInt(lic.pricePerRender), lic.video.multiplier).toString())} (×${lic.video.multiplier})` : lic ? " · not allowed by this licence" : ""}</option>
+          <optgroup label="Image">
+            {IMAGE_FORMATS.map(([f, shape]) => (
+              <option key={f} value={f} disabled={!!lic && !lic.formats.includes(f)}>
+                Image · {shape} {f}{lic ? (lic.formats.includes(f) ? ` · ${fmtToken(lic.pricePerRender)}` : " · not in this licence") : ""}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Video">
+            <option value="video" disabled={!!lic && !videoOk}>
+              Video · portrait 9:16, 4 s{lic?.video?.allowed ? ` · ${fmtToken(videoPrice(BigInt(lic.pricePerRender), lic.video.multiplier).toString())} (image price ×${lic.video.multiplier})` : lic ? " · not allowed by this licence" : ""}
+            </option>
+          </optgroup>
         </select></label>
       </div>
       {lic && <span className="small" data-testid="render-price">{video
