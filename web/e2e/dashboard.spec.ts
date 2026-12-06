@@ -78,14 +78,25 @@ test("brand tab: managed agent with Self ID, ERC-8004, live session, budget, lab
   await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
-  await expect(page.getByTestId("managed-notice")).toContainText("its keys sit on the service");
-  await expect(page.getByTestId("managed-notice")).toContainText("revoke");
   await expect(page.getByTestId("altana-address")).toContainText("0xe17446C4bF00c53E961B1Cfbd3115f263282eecC");
   await expect(page.getByTestId("self-status")).toContainText("Self agent #269");
   await expect(page.getByTestId("erc8004-status")).toContainText("#1231");
   await expect(page.getByTestId("session-live")).toContainText("FaceprintRegistry.pay");
   await expect(page.getByTestId("budget")).toContainText(/of 0\.1 USDC/);
   await expect(page.getByTestId("receipts")).toContainText("paid by brand");
+  // the brief: licence cards, not a raw licence number; revoked ones greyed and not selectable
+  await expect(page.getByTestId("render-licence")).toHaveCount(0);
+  await expect(page.getByTestId("request-render")).toBeDisabled();
+  const picker = page.getByTestId("licence-picker");
+  await expect(picker.locator(`[data-licence-card="${VIDEO_LICENCE}"]`)).toContainText("0.06 USDC (×3)");
+  await expect(picker.locator(`[data-licence-card="${VIDEO_LICENCE}"]`)).toContainText("Never for: alcohol, medical claims, politics");
+  await expect(picker.locator('[data-licence-card="4"]')).toContainText("images only");
+  const revoked = picker.locator('[data-state="revoked"]').first();
+  await expect(revoked).toContainText("Revoked by the creator");
+  await expect(revoked.getByRole("button")).toHaveCount(0);
+  await page.getByTestId(`use-licence-${VIDEO_LICENCE}`).click();
+  await expect(page.getByTestId("licence-summary")).toContainText(/Licensing Asha's face under licence #9: 0\.02 USDC per image, video 0\.06 USDC, no alcohol \/ medical claims \/ politics, expires \d+ \w+ \d{4}\./);
+  await expect(page.getByTestId("request-render")).toBeEnabled();
   await page.getByTestId("quote-revoke").click();
   await expect(page.getByTestId("quote")).toContainText(/Revoke costs about [0-9.]+ CELO/);
   await page.screenshot({ path: `${SHOTS}brand-tab.png`, fullPage: true });
@@ -127,7 +138,7 @@ test("brand: request a render, live steps, paid by brand", async ({ page }) => {
   await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
-  await page.getByTestId("render-licence").fill(RENDER_LICENCE);
+  await page.getByTestId(`use-licence-${RENDER_LICENCE}`).click();
   await page.getByTestId("request-render").click();
   const steps = page.getByTestId("steps");
   for (const s of ["self", "quote", "pay", "render", "receipt"]) await expect(steps.locator(`[data-step="${s}"]`)).toHaveAttribute("data-state", "ok", { timeout: 180_000 });
@@ -145,7 +156,7 @@ test("brand: request a video, live steps incl. generating video, labelled clip, 
   await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
-  await page.getByTestId("render-licence").fill(VIDEO_LICENCE);
+  await page.getByTestId(`use-licence-${VIDEO_LICENCE}`).click();
   await page.getByTestId("render-format").selectOption("video");
   await expect(page.getByTestId("render-price")).toContainText("0.06 USDC = 0.02 USDC × 3");
   await page.getByTestId("request-render").click();
@@ -167,7 +178,7 @@ test("brand: over the daily cap, the account blocks the agent's pay", async ({ p
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
   await expect(page.getByTestId("budget")).toContainText(/(0\.1|0\.0[89]) USDC of 0\.1 USDC/);
-  await page.getByTestId("render-licence").fill(RENDER_LICENCE);
+  await page.getByTestId(`use-licence-${RENDER_LICENCE}`).click();
   await page.getByTestId("request-render").click();
   const steps = page.getByTestId("steps");
   await expect(steps.locator('[data-step="self"]')).toHaveAttribute("data-state", "ok", { timeout: 120_000 });

@@ -37,6 +37,18 @@ session at any time from the dashboard, without the service. The Altana
 admin key never reaches the service: it is created and kept in the owner's
 browser, which grants the session to the agent's public session key.
 
+## Standing licences, not per-ad approval
+
+Likeness on NEAR (likeness-near) asks the creator to approve each ad: a brand
+proposes an image or video, the creator reviews it, and only an approved ad is
+licensed. Faceprint uses standing licences instead. The creator signs their
+terms once, on-chain: price per image and per video, render cap, formats, expiry
+and a do-not list. Any verified agent can then render inside those terms without
+waiting for the creator, and anything outside them is refused before payment.
+That suits agents that buy renders on their own schedule. The creator keeps
+control through the terms, a revoke that takes effect at once (reference photos
+and videos are deleted too), and a public receipt for every render.
+
 ## Chains
 
 - Celo mainnet — chain id `42220`
@@ -61,6 +73,14 @@ any other file sends a transaction or imports the Altana SDK. No
 
 Payment amounts are always token atomic units. The payment token is USDC on
 Celo Sepolia and USDT on Celo mainnet (`packages/chain/src/networks.ts`).
+
+## What's next
+
+- **Per-render approval mode:** an opt-in licence setting under which each
+  render (or video) waits for the creator to approve it before it is settled
+  and delivered; the escrow job is refunded if the creator declines.
+- Hosting with a public https URL (MiniPay opens pages only inside its own browser).
+- Video storage on a private R2 bucket for the hosted service (the code is in place).
 
 ## Third-party licences
 

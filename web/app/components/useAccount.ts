@@ -25,7 +25,9 @@ export function useFaceprintAccount() {
     const read = () => setToken(savedToken(address));
     read();
     window.addEventListener(TOKEN_EVENT, read);
-    return () => window.removeEventListener(TOKEN_EVENT, read);
+    // re-check once a minute, so an expired sign-in turns back into "Sign in" without a reload
+    const tick = window.setInterval(read, 60_000);
+    return () => { window.removeEventListener(TOKEN_EVENT, read); window.clearInterval(tick); };
   }, [address]);
   // MiniPay's browser injects its wallet: connect at once, no button
   useEffect(() => {

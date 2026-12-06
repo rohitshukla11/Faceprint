@@ -20,6 +20,8 @@ export type LicenceRow = {
   expiry: number; revoked: boolean; doNotListURI: string; registerTx: Hash; earnedAtomic: string; renders: number;
   /** video terms from the licence data document (verified against its on-chain hash); absent if unreadable */
   video?: VideoTerms;
+  /** the do-not list (categories and extra words), from the same hash-checked document */
+  doNotList?: { categories: string[]; keywords: string[] };
 };
 export type ReceiptRow = {
   receiptId: string; licenceId: string; payer: Address; amount: string; format: string; renderHash: Hex; promptHash: Hex;
@@ -83,13 +85,15 @@ export class ChainLedger implements Ledger {
       const id = r.args.licenceId as bigint;
       const l = await this.pub.readContract({ address: this.registry, abi: faceprintRegistryAbi, functionName: "getLicence", args: [id] });
       const mine = settled.filter((s) => s.args.licenceId === id);
-      const video = await loadDoNotList(l.doNotListURI, l.doNotListHash).then(videoTermsOf, () => undefined);
+      const doc = await loadDoNotList(l.doNotListURI, l.doNotListHash).catch(() => undefined);
+      const video = doc && videoTermsOf(doc);
       return {
         id: id.toString(), creator: l.creator, pricePerRender: l.pricePerRender.toString(), renderCap: Number(l.renderCap), renderCount: Number(l.renderCount),
         formats: Object.entries(FORMAT).filter(([, bit]) => (Number(l.formats) & bit) !== 0).map(([n]) => n),
         expiry: Number(l.expiry), revoked: l.revoked, doNotListURI: l.doNotListURI, registerTx: r.transactionHash,
         earnedAtomic: mine.reduce((s, x) => s + (x.args.amount as bigint), 0n).toString(), renders: mine.length,
         ...(video ? { video } : {}),
+        ...(doc ? { doNotList: { categories: doc.categories, keywords: doc.keywords } } : {}),
       };
     })).then((rows) => rows.sort((a, b) => Number(b.id) - Number(a.id)));
   }

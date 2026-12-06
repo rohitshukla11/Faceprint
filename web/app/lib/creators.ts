@@ -55,7 +55,22 @@ export type Licence = {
   earnedAtomic: string; renders: number; photos: number; registerTx: string;
   /** from the licence data document (hash-checked by the service); absent = no video */
   video?: { allowed: boolean; multiplier: number };
+  /** what the face must never be used for (from the same document) */
+  doNotList?: { categories: string[]; keywords: string[] };
 };
+
+export type LicenceState = "active" | "revoked" | "expired" | "used" | "unreadable";
+/** "unreadable": the terms document doesn't match its on-chain hash, so the service refuses every render (fail closed). */
+export const licenceState = (l: Licence): LicenceState =>
+  l.revoked ? "revoked" : l.expiry * 1000 <= Date.now() ? "expired" : l.renderCount >= l.renderCap ? "used" : !l.doNotList ? "unreadable" : "active";
+
+const PLAIN: Record<string, string> = {
+  politics: "politics", alcohol: "alcohol", gambling: "gambling", minors: "children", tobacco: "tobacco",
+  weapons: "weapons", adult: "adult content", claims: "medical claims",
+};
+/** The do-not list in plain words: ["alcohol", "medical claims", "politics", "“energy drink”"]. */
+export const plainDoNotList = (l: Licence) =>
+  [...(l.doNotList?.categories ?? []).map((c) => PLAIN[c] ?? c), ...(l.doNotList?.keywords ?? []).map((k) => `“${k}”`)];
 export type CreatorEntry = { profile: Profile; licences: Licence[]; active?: Licence };
 
 export const isActive = (l: Licence) => !l.revoked && l.expiry * 1000 > Date.now() && l.renderCount < l.renderCap;

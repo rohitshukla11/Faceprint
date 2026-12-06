@@ -1,11 +1,14 @@
 /**
  * Account login for the dashboard and the managed-agent API: the account signs
  * a short challenge (loginMessage) with its wallet; the service answers with an
- * HMAC bearer token for that address (1 hour). No passwords, no stored sessions.
+ * HMAC bearer token for that address (8 hours). No passwords, no stored sessions.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { loginMessage } from "@faceprint/chain";
 import { verifyMessage, type Address, type Hex } from "viem";
+
+/** how long a dashboard sign-in lasts (long enough for a demo; per browser tab) */
+export const TOKEN_TTL_SECONDS = 8 * 3600;
 
 export class Auth {
   constructor(private readonly secret: Buffer, private readonly chainId: number, private readonly now: () => number = Date.now) {}
@@ -22,7 +25,7 @@ export class Auth {
     const message = loginMessage({ address: a.address, chainId: this.chainId, issuedAt: a.issuedAt, nonce: a.nonce });
     const ok = await verifyMessage({ address: a.address, message, signature: a.signature }).catch(() => false);
     if (!ok) return undefined;
-    const body = Buffer.from(JSON.stringify({ a: a.address.toLowerCase(), x: Math.floor(this.now() / 1000) + 3600 })).toString("base64url");
+    const body = Buffer.from(JSON.stringify({ a: a.address.toLowerCase(), x: Math.floor(this.now() / 1000) + TOKEN_TTL_SECONDS })).toString("base64url");
     return `${body}.${createHmac("sha256", this.secret).update(body).digest("base64url")}`;
   }
 

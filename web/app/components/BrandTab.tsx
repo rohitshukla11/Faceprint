@@ -14,7 +14,8 @@ import { registerIdentity, sendCelo, setAgentWallet, transferToken } from "../li
 import { Steps, type Step } from "./Steps";
 import { LabelledVideo } from "./Media";
 import { videoPrice } from "@faceprint/chain/dnl";
-import { useCreators } from "../lib/creators";
+import { licenceState, useCreators } from "../lib/creators";
+import { LicencePicker, licenceSummary, type Picked } from "./LicencePicker";
 
 export const MANAGED_NOTICE =
   "Your brand agent runs on the Faceprint service as a managed agent: its keys sit on the service. It can only spend inside the Altana session you grant from your own wallet (USDC.approve + FaceprintRegistry.pay, up to your daily cap, until expiry), and you can revoke that session at any time.";
@@ -114,7 +115,6 @@ export function BrandTab({ address, token }: { address: Address; token: string }
         <div className="stat"><span className="k">Receipts</span><span className="v">{receipts ? receipts.length : "—"}</span><span className="n">verifiable on-chain</span></div>
       </section>
 
-      <p className="note" data-testid="managed-notice"><strong>Managed agent.</strong> {MANAGED_NOTICE}</p>
       {note && <div className="okbar" data-testid="brand-note">{note.text} {note.tx && <a href={txUrl(note.tx)} target="_blank" rel="noreferrer">Transaction ↗</a>}</div>}
       {err && <div className="errbox" data-testid="brand-error">{err}</div>}
 
@@ -347,14 +347,23 @@ export const DEMO_IMAGE_BRIEF = "9:16 ad: the creator running along a riverside 
 export const DEMO_VIDEO_BRIEF = `${DEMO_IMAGE_BRIEF}. Video: the runner keeps running toward the camera along the river, steady stride, 4 seconds`;
 
 function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void }) {
-  const [licence, setLicence] = useState("");
+  const [picked, setPicked] = useState<Picked>();
   const [format, setFormat] = useState("9:16");
   const { entries } = useCreators();
-  const open = (entries ?? []).filter((e) => e.active);
-  // /creators links here with ?licence=<id>
-  useEffect(() => { const l = new URLSearchParams(window.location.search).get("licence"); if (l) setLicence(l); }, []);
+  // /creators links here with ?licence=<id>: preselect it if it is active
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("licence");
+    const e = entries?.find((x) => x.licences.some((l) => l.id === id));
+    const l = e?.licences.find((x) => x.id === id);
+    if (e && l && licenceState(l) === "active") setPicked({ profile: e.profile, licence: l });
+  }, [entries]);
   const [prompt, setPrompt] = useState(DEMO_IMAGE_BRIEF);
-  const lic = (entries ?? []).flatMap((e) => e.licences).find((l) => l.id === licence);
+  const lic = picked?.licence;
+  const licence = lic?.id ?? "";
+  const pick = (p: Picked) => {
+    setPicked(p);
+    if (!p.licence.formats.includes(format) && !(format === "video" && p.licence.video?.allowed)) setFormat(p.licence.formats[0] ?? "9:16");
+  };
   const video = format === "video";
   const videoOk = !!lic?.video?.allowed;
   const pickFormat = (f: string) => {
@@ -369,23 +378,16 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
         <p className="lead">Your agent signs with its Self ID, gets a 402, pays from your Altana wallet inside the session, and receives the ad with an on-chain receipt.</p>
       </div>
       <div className="fgroup">
-        <span>Creator</span>
-        <div className="pick" data-testid="creator-pick">
-          {open.map((e) => (
-            <button type="button" key={e.active!.id} className={licence === e.active!.id ? "on" : ""} onClick={() => setLicence(e.active!.id)} title={e.profile.synthetic ? "Synthetic demo creator: AI-generated face" : e.profile.name}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.profile.face} alt="" />{e.profile.name}{e.profile.synthetic ? " (synthetic)" : ""} · #{e.active!.id} · {fmtToken(e.active!.pricePerRender)}
-            </button>
-          ))}
-          {!entries && <span className="small">Loading creators…</span>}
-          <a className="small" href="/creators" style={{ alignSelf: "center" }}>All creators →</a>
-        </div>
+        <span className="row" style={{ justifyContent: "space-between" }}>Choose a creator&apos;s licence <a className="small" href="/creators">All creators →</a></span>
+        <LicencePicker entries={entries} picked={licence} onPick={pick} />
       </div>
+      {picked
+        ? <p className="licsum" data-testid="licence-summary">{licenceSummary(picked)}</p>
+        : <p className="small" data-testid="licence-summary-empty">Choose a licence above: the creator&apos;s standing terms decide what your agent may make and what it pays.</p>}
       <label className="f">Brief<textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Sunrise run along the river for a local running club" /></label>
       <div className="fgrid two" style={{ maxWidth: 520 }}>
-        <label className="f">Licence #<input data-testid="render-licence" value={licence} onChange={(e) => setLicence(e.target.value)} placeholder="e.g. 4" /></label>
         <label className="f">Format<select data-testid="render-format" value={format} onChange={(e) => pickFormat(e.target.value)}>
-          <option>9:16</option><option>1:1</option><option>16:9</option>
+          {["9:16", "1:1", "16:9"].map((f) => <option key={f} value={f} disabled={!!lic && !lic.formats.includes(f)}>{f}{lic && !lic.formats.includes(f) ? " · not in this licence" : ""}</option>)}
           <option value="video" disabled={!!lic && !videoOk}>Video · 9:16, 4 s{lic?.video?.allowed ? ` · ${fmtToken(videoPrice(BigInt(lic.pricePerRender), lic.video.multiplier).toString())} (×${lic.video.multiplier})` : lic ? " · not allowed by this licence" : ""}</option>
         </select></label>
       </div>

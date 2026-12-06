@@ -1,9 +1,23 @@
 import { SERVICE_URL } from "./config";
 
 const TOKEN_KEY = (a: string) => `faceprint:token:${a.toLowerCase()}`;
-export const savedToken = (a?: string) => (a && typeof window !== "undefined" ? sessionStorage.getItem(TOKEN_KEY(a)) ?? undefined : undefined);
+/** The token's own expiry (unix seconds), read from its signed body; undefined if unreadable. */
+const expiryOf = (token: string) => {
+  try { return (JSON.parse(atob(token.split(".")[0]!.replace(/-/g, "+").replace(/_/g, "/"))) as { x?: number }).x; } catch { return undefined; }
+};
+const addressOf = (token: string) => {
+  try { return (JSON.parse(atob(token.split(".")[0]!.replace(/-/g, "+").replace(/_/g, "/"))) as { a?: string }).a; } catch { return undefined; }
+};
 
-/** Sign in: the wallet signs the service's challenge; the service answers with a 1-hour token. */
+/** This tab's sign-in for `a`, or undefined once it has expired (then it is dropped, and Sign in shows again). */
+export const savedToken = (a?: string) => {
+  if (!a || typeof window === "undefined") return undefined;
+  const t = sessionStorage.getItem(TOKEN_KEY(a)) ?? undefined;
+  if (t && (expiryOf(t) ?? 0) <= Date.now() / 1000 + 30) { sessionStorage.removeItem(TOKEN_KEY(a)); return undefined; }
+  return t;
+};
+
+/** Sign in: the wallet signs the service's challenge; the service answers with an 8-hour token. */
 export async function login(address: string, sign: (message: string) => Promise<string>) {
   const ch = await (await fetch(`${SERVICE_URL}/auth/challenge?address=${address}`)).json();
   const signature = await sign(ch.message);
@@ -30,6 +44,8 @@ export async function api<T = any>(path: string, init: RequestInit & { token?: s
     headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...(rest.headers ?? {}) },
   });
   const b = await r.json().catch(() => ({}));
+  // the service no longer accepts this sign-in (expired, or its key changed): drop it so the page asks to sign in again
+  if (r.status === 401 && token) forgetToken(addressOf(token));
   if (!r.ok) throw Object.assign(new Error(b.reason ?? b.error ?? `${r.status}`), { status: r.status, body: b });
   return b as T;
 }
@@ -37,6 +53,7 @@ export async function api<T = any>(path: string, init: RequestInit & { token?: s
 /** POST that answers with server-sent events (the managed agent's live render steps). */
 export async function sse(path: string, body: unknown, token: string, on: (event: string, data: any) => void) {
   const r = await fetch(`${SERVICE_URL}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+  if (r.status === 401) { forgetToken(addressOf(token)); throw new Error("Your sign-in expired: sign in again"); }
   if (!r.ok || !r.body) throw new Error(`${r.status}`);
   const reader = r.body.getReader();
   const dec = new TextDecoder();

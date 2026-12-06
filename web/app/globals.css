@@ -429,6 +429,20 @@ h2 .av-img { display: inline-block; }
 @media (max-width: 900px) { .ccards { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 640px) { .ccards { grid-template-columns: 1fr; } }
 
+/* brief: creator licence cards */
+.lcards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.lcard { display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 16px; padding: 14px; border: 2px solid transparent; }
+.lcard.on { border-color: #121316; }
+.lcard.off { opacity: .55; background: rgba(255, 255, 255, .55); }
+.lcard .who { display: flex; gap: 10px; align-items: center; }
+.lcard .who img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
+.lcard .who > span { display: flex; flex-direction: column; }
+.lfacts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+.lfacts dt { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .6; }
+.lfacts dd { margin: 0; font-weight: 600; }
+.lcard .btn, .lcard .status { align-self: flex-start; margin-top: auto; }
+.licsum { margin: 0; padding: 12px 14px; border-radius: 12px; background: #121316; color: #dcf37b; font-weight: 600; }
+
 /* video renders: the label sits over the player, never baked into the clip */
 .lvideo { position: relative; width: 100%; aspect-ratio: 9 / 16; max-height: 520px; border-radius: 16px; overflow: hidden; background: #121316; }
 .lvideo video { display: block; width: 100%; height: 100%; object-fit: cover; }
