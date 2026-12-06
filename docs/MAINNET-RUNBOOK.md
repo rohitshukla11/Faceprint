@@ -86,7 +86,7 @@ A background watcher from 5 Dec is already waiting on this session.
 
 ```bash
 # the first start sends one tx: approve the registry to pull USDT for settleDirect
-FACEPRINT_CHAIN=celo FACEPRINT_MAINNET=confirm SEED_CAFE_AGENT=0 DATA_DIR=~/.faceprint/data/celo \
+FACEPRINT_CHAIN=celo FACEPRINT_MAINNET=confirm SEED_BRAND_AGENT=0 DATA_DIR=~/.faceprint/data/celo \
   pnpm --filter @faceprint/service start
 # add RENDER_REAL=1 GEMINI_API_KEY=… for real images (still capped at 20 images / $1 a day)
 
@@ -94,7 +94,7 @@ FACEPRINT_CHAIN=celo FACEPRINT_MAINNET=confirm WALLETCONNECT_PROJECT_ID=… \
   pnpm --filter @faceprint/web build && FACEPRINT_CHAIN=celo pnpm --filter @faceprint/web start
 ```
 
-The dashboard runs on this laptop (no hosting until you say so). The café owner
+The dashboard runs on this laptop (no hosting until you say so). The brand owner
 connects in one of two ways:
 
 - **MetaMask:** their MetaMask extension on this laptop.
@@ -103,9 +103,9 @@ connects in one of two ways:
 **MiniPay** only opens a page inside its own browser, so it needs a public
 https URL, which means hosting. See "Needs you" below.
 
-## 5. With the café owner (dashboard, mainnet)
+## 5. With the brand owner (dashboard, mainnet)
 
-The café owner uses one wallet for both roles.
+The brand owner (the demo brand is a local running club) uses one wallet for both roles.
 
 | # | Step | Who pays | Cost (est.) |
 | --- | --- | --- | --- |
@@ -115,8 +115,8 @@ The café owner uses one wallet for both roles.
 | 4 | **Create managed agent**: keys are made and sealed on the service; the tab says so | — | 0 |
 | 5 | **Register with Self**: they scan the QR with the Self app and their passport. The agent is linked to their wallet as the human, on Celo mainnet | Self relayer | 0 |
 | 6 | **Register identity**: ERC-8004 `register`, then `setAgentWallet` to the Altana wallet (signed in the browser) | their wallet | ~0.17 CELO |
-| 7 | **Quote**, then **Grant session**: cap e.g. 0.05 USDT/day, 24 h; allowlist USDT.approve + registry.pay | Altana wallet | ~1.6 CELO (Sepolia 0.42 × 3.8) |
-| 8 | Creator → **Create licence**: e.g. 0.01 USDT, cap 5, 9:16, do-not list | their wallet | ~0.064 CELO |
+| 7 | **Quote**, then **Grant session**: cap e.g. 0.1 USDT/day (one 0.02 image + one 0.06 video), 24 h; allowlist USDT.approve + registry.pay | Altana wallet | ~1.6 CELO (Sepolia 0.42 × 3.8) |
+| 8 | Creator → **Create licence**: e.g. 0.02 USDT, cap 5, 9:16, do-not list: no alcohol, no medical or performance claims, no politics | their wallet | ~0.064 CELO |
 | 9 | **Photos**: read the plain-English terms, tick consent, upload, sign. Synthetic reference only (see "Needs you") | — | 0 |
 | 10 | Brand → **Request render** on that licence. Steps stream live: Self check → 402 → pay → render → receipt **self-paid** | Altana wallet: price in USDT + relay ~0.75 CELO; service: settle ~0.055 CELO | |
 | 11 | **Verify** page with the settle tx or the renderHash | — | 0 |
@@ -133,8 +133,8 @@ its own legs.
 | Person | CELO | USDT |
 | --- | --- | --- |
 | You (platform: deployer 0.7 + service 0.7) | **1.4** | 0 |
-| Café owner's wallet (identity, licence, revoke, transfers) | **0.5** | 0.1 (sent on to the Altana wallet) |
-| Café owner's Altana wallet (grant, one or two renders, revoke) | **5** (sent from their wallet; so their wallet needs **5.5** in total) | **0.1** |
+| Brand owner's wallet (identity, licence, revoke, transfers) | **0.5** | 0.1 (sent on to the Altana wallet) |
+| Brand owner's Altana wallet (grant, one or two renders, revoke) | **5** (sent from their wallet; so their wallet needs **5.5** in total) | **0.1** |
 
 The Self scans cost nothing: the Self relayer submits them.
 
@@ -146,8 +146,8 @@ The Self scans cost nothing: the Self relayer submits them.
 ## Needs you
 
 - **"confirm"** for steps 2, 3 (link), 4 and 5. Nothing mainnet runs without it.
-- **Funding:** 1.4 CELO to the platform keys. The café owner brings about 5.5 CELO and 0.1 USDT.
-- **Synthetic faces only:** your standing rule. On mainnet the café owner's
+- **Funding:** 1.4 CELO to the platform keys. The brand owner brings about 5.5 CELO and 0.1 USDT.
+- **Synthetic faces only:** your standing rule. On mainnet the brand owner's
   licence should use a synthetic reference photo, or none. Say if you want to
   change that for their own face.
 - **MiniPay:** needs a public https URL, which means hosting, frozen until you say so.

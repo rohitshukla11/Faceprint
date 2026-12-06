@@ -54,7 +54,7 @@ contract FaceprintRegistryTest is Test {
     // Synthetic personas only: no real people.
     address creator = makeAddr("synthetic-creator-maya");
     address otherCreator = makeAddr("synthetic-creator-theo");
-    address brandWallet = makeAddr("cafe-agent-wallet");
+    address brandWallet = makeAddr("brand-agent-wallet");
     address stranger = makeAddr("stranger");
 
     uint128 constant PRICE = 20_000; // 0.02 tUSD (6 decimals), atomic units

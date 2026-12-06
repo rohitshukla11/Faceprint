@@ -35,7 +35,7 @@
       "self": true,
       "tagVerified": true
     },
-    "cafe-agent": {
+    "brand-agent": {
       "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
       "erc8004Registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
       "erc8004AgentId": "1231",
@@ -62,7 +62,8 @@
           "agentId": 269,
           "agentRegistry": "eip155:42220:0xaC3DF9ABf80d0F5c020C06B04Cced27763355944"
         }
-      ]
+      ],
+      "renameTx": "0xac033ab1d53c4967f9acb1e7869ce7caaee2ce9aba99212c2fd542e17349705b"
     },
     "anon-bot": {
       "owner": "0x5EB7f15720C93D94F55E54dd4841e88c8F1A82Fc",

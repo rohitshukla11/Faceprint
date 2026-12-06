@@ -421,7 +421,7 @@ export function AnonBot() {
       <span className="row">
         <button type="button" className="btn k-ink" data-testid="anon" disabled={busy} onClick={async () => {
           setBusy(true);
-          setR(await api("/anon/render", { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe ad" }) }).catch((e) => ({ error: (e as Error).message })));
+          setR(await api("/anon/render", { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "running club ad" }) }).catch((e) => ({ error: (e as Error).message })));
           setBusy(false);
         }}>{busy ? "Trying…" : "Try as anonymous bot"}</button>
       </span>

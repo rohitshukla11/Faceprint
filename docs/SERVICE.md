@@ -54,9 +54,9 @@ on: it needs the user's "confirm" before the first billable call.
 ```bash
 FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/service start       # :8402
 pnpm --filter @faceprint/service test                                     # every refusal path
-pnpm --filter @faceprint/chain grant:session -- --send                    # brand agent's Altana session (0.03 USDC/day)
-pnpm --filter @faceprint/agent render -- --as cafe --licence N --format 9:16 --prompt "…"
-pnpm demo:sepolia -- --send   # anon refused → cafe paid + receipt → over cap blocked → revoke → refused
+pnpm --filter @faceprint/chain grant:session -- --send                    # brand agent's Altana session (0.1 USDC/day: one image + one video)
+pnpm --filter @faceprint/agent render -- --as brand --licence N --format 9:16 --prompt "9:16 ad: the creator running along a riverside path at sunrise, motion, bright morning light, tagline 'Run your city'"
+pnpm demo:sepolia -- --send   # anon refused → brand agent paid + receipt → over cap blocked → revoke → refused
 ```
 
 Environment: `SERVICE_PRIVATE_KEY`, `ATTRIBUTION_CODE`; optional
@@ -99,7 +99,7 @@ key there is the user's step.
 
 ## Demo run: 5 Dec 2026, Celo Sepolia (`pnpm demo:sepolia -- --send`)
 
-Self Agent IDs on Celo mainnet (cafe agent: Self #269, real document, owner
+Self Agent IDs on Celo mainnet (brand agent: Self #269, real document, owner
 `0x6834…10f2`, cross-linked from ERC-8004 #1231 on Sepolia,
 [link tx](https://celo-sepolia.blockscout.com/tx/0x954379c7a8b099e6fa5959c93ddc094d4ff57ade4d09560b5113bfe90a1bb812)).
 Money on Sepolia. Brand agent session granted from the account's Altana wallet,
@@ -109,8 +109,8 @@ cap 0.03 USDC/day ([grant](https://celo-sepolia.blockscout.com/tx/0x24923dc0a6d7
 |---|---|---|
 | 0. Creator registers licence #3 (0.02 USDC, do-not list: alcohol, gambling, minors, politics) | ok, tagged | [tx](https://celo-sepolia.blockscout.com/tx/0x820303a7d45fdc7ce2f5d251dd62210ba233926a22ee6c6e22dc07a8540fe2b1) |
 | 1. anon-bot, no Self Agent ID | 403 `unverified_agent` / `no_self_signature` | refusal log |
-| 2. cafe agent: 402 → escrow pay from Altana wallet → render → settle | 200, receipt label **self-paid** (the creator's own account owns the agent) | pay, tag `altana,celo_ec48d82b2245`: [tx](https://celo-sepolia.blockscout.com/tx/0xdb9e2bd4eed840b952a7243ca29e458a4e20b9b38c54d466ada4bc78ecffdb60); settle, tag `celo_ec48d82b2245`: [tx](https://celo-sepolia.blockscout.com/tx/0x2dff279839fa37c35503f5e67f0b62c6798c3752a77c51846512dfde0488a747) |
-| 3. cafe agent again | blocked by the account contract: `spend_limit_exceeded` (0.02 spent + 0.02 > 0.03/day) | no tx |
-| 4. Creator revokes licence #3; cafe agent again | 403 `revoked` | [revoke](https://celo-sepolia.blockscout.com/tx/0x6763a2a65ced138bb8bcb162dc60e8d2191f445f1c609b81d1d047ff6a35d0bf) |
+| 2. brand agent: 402 → escrow pay from Altana wallet → render → settle | 200, receipt label **self-paid** (the creator's own account owns the agent) | pay, tag `altana,celo_ec48d82b2245`: [tx](https://celo-sepolia.blockscout.com/tx/0xdb9e2bd4eed840b952a7243ca29e458a4e20b9b38c54d466ada4bc78ecffdb60); settle, tag `celo_ec48d82b2245`: [tx](https://celo-sepolia.blockscout.com/tx/0x2dff279839fa37c35503f5e67f0b62c6798c3752a77c51846512dfde0488a747) |
+| 3. brand agent again | blocked by the account contract: `spend_limit_exceeded` (0.02 spent + 0.02 > 0.03/day) | no tx |
+| 4. Creator revokes licence #3; brand agent again | 403 `revoked` | [revoke](https://celo-sepolia.blockscout.com/tx/0x6763a2a65ced138bb8bcb162dc60e8d2191f445f1c609b81d1d047ff6a35d0bf) |
 
 Renderer: mock (synthetic placeholder, no cost).

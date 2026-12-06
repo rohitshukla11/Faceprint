@@ -106,11 +106,11 @@ const payCalls = (licenceId: bigint, jobId: Hex, amount: bigint) => [
 const job = (label: string) => keccak256(toHex(`faceprint-spike:${label}:${Date.now()}`));
 
 // ------------------------------------------------------------------ main
-const adminKey = key("CAFE_ALTANA_ADMIN_KEY");
+const adminKey = key("BRAND_ALTANA_ADMIN_KEY");
 // A revoked key stays registered in the KeyStore, so a register:true rerun needs a fresh key.
-const sessionKey = key(process.env.CAFE_SESSION_KEY_A2 ? "CAFE_SESSION_KEY_A2" : "CAFE_SESSION_KEY");
-const sessionKeyB = key("CAFE_SESSION_KEY_B");
-const walletAddr = addressOf("CAFE_ALTANA_ADMIN_KEY");
+const sessionKey = key(process.env.BRAND_SESSION_KEY_A2 ? "BRAND_SESSION_KEY_A2" : "BRAND_SESSION_KEY");
+const sessionKeyB = key("BRAND_SESSION_KEY_B");
+const walletAddr = addressOf("BRAND_ALTANA_ADMIN_KEY");
 const client = altanaClient(name);
 const wallet = await createAltanaWallet(client, adminKey); // relay registration only, counterfactual, no tx
 if (wallet.address.toLowerCase() !== walletAddr.toLowerCase()) throw new Error("unexpected wallet address");

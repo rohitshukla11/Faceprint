@@ -4,16 +4,16 @@
  * FaceprintRegistry.pay, within a daily spend cap (docs/ACCOUNTS.md).
  *
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain grant:session            # quote only
- *   … grant:session -- --cap=30000 --fee-cap-celo=1 --hours=48 --send
+ *   … grant:session -- --cap=100000 --fee-cap-celo=1 --hours=48 --send
  *
- * - Admin key: CAFE_ALTANA_ADMIN_KEY (kept by the account, never given to the agent).
- * - Session key: CAFE_AGENT_SESSION_KEY in .env.<chain>.keys; generated here if absent
+ * - Admin key: BRAND_ALTANA_ADMIN_KEY (kept by the account, never given to the agent).
+ * - Session key: BRAND_AGENT_SESSION_KEY in .env.<chain>.keys; generated here if absent
  *   (the key goes to the file, only its address is printed). A key used once cannot
  *   be granted again after a revoke on register:true; this script uses register:false.
- * - Writes the non-secret session parts to .agent/cafe-agent.altana-session.json
+ * - Writes the non-secret session parts to .agent/brand-agent.altana-session.json
  *   (gitignored), which the agent CLI rebuilds with its key.
- * Default cap 0.03 USDC/day: with a 0.02 licence one render fits, a second is blocked
- * by the account contract (the "over cap" step of the demo).
+ * Default cap 0.1 USDC/day: with a 0.02 licence one image (0.02) and one video (3×, 0.06)
+ * fit; past that the account contract blocks the pay (the "over cap" step of the demo).
  */
 import { appendFileSync, chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { formatEther, formatUnits, parseEther, type Hex } from "viem";
@@ -33,10 +33,10 @@ const d = readDeployments(name);
 const registry = d.registry?.address ?? (() => { throw new Error("deploy the registry first"); })();
 const arg = (k: string, dflt: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? dflt;
 const send = process.argv.includes("--send");
-const cap = BigInt(arg("cap", "30000"));
+const cap = BigInt(arg("cap", "100000"));
 const feeCap = parseEther(arg("fee-cap-celo", "1"));
 const expiry = Math.floor(Date.now() / 1000) + Number(arg("hours", "48")) * 3600;
-const SESSION_VAR = "CAFE_AGENT_SESSION_KEY";
+const SESSION_VAR = "BRAND_AGENT_SESSION_KEY";
 
 if (!process.env[SESSION_VAR]) {
   const file = new URL(`.env.${name}.keys`, ROOT);
@@ -51,8 +51,8 @@ if (!process.env[SESSION_VAR]) {
   }
 }
 const sessionKey: Hex = process.env[SESSION_VAR] ? key(SESSION_VAR) : generatePrivateKey();
-const adminKey = key("CAFE_ALTANA_ADMIN_KEY");
-const walletAddr = addressOf("CAFE_ALTANA_ADMIN_KEY");
+const adminKey = key("BRAND_ALTANA_ADMIN_KEY");
+const walletAddr = addressOf("BRAND_ALTANA_ADMIN_KEY");
 
 const client = altanaClient(name);
 const wallet = await createAltanaWallet(client, adminKey);
@@ -75,5 +75,5 @@ if (session.status !== "granted") throw new Error(`grant ${session.status}: ${JS
 const tag = session.transactionHash ? await verifyTagged(pub, session.transactionHash) : null;
 const dir = new URL(".agent/", ROOT);
 if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-writeFileSync(new URL("cafe-agent.altana-session.json", dir), JSON.stringify({ chain: name, registry, grantTx: session.transactionHash, session: sessionToStored(session) }, null, 2));
-console.log(`granted ${session.transactionHash ? txUrl(name, session.transactionHash) : "(no tx)"}; tag ${tag ? "ok" : "n/a"}; stored .agent/cafe-agent.altana-session.json`);
+writeFileSync(new URL("brand-agent.altana-session.json", dir), JSON.stringify({ chain: name, registry, grantTx: session.transactionHash, session: sessionToStored(session) }, null, 2));
+console.log(`granted ${session.transactionHash ? txUrl(name, session.transactionHash) : "(no tx)"}; tag ${tag ? "ok" : "n/a"}; stored .agent/brand-agent.altana-session.json`);

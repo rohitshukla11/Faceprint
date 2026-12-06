@@ -1,6 +1,6 @@
 # Altana spike (Celo Sepolia, 5 Dec 2026)
 
-Question: can a café agent pay Faceprint through an Altana session key whose
+Question: can a brand agent pay Faceprint through an Altana session key whose
 limits (spend cap, call allowlist, expiry, one-tx revoke) are enforced by the
 wallet, not by our code? Path tested: escrow, `USDC.approve` + `FaceprintRegistry.pay`
 in one intent, then `settle` by the service. (x402 payments are signed with the
@@ -89,9 +89,9 @@ session got a native cap of 1 CELO/day. The account charged each fee against it
 against the USDC payment cap instead: the relay quoted 0.609 USDC for one
 0.02 USDC pay, more than the whole 0.05 cap, and refused the intent.
 
-### Brand-new café wallet: CELO it needs
+### Brand-new brand wallet: CELO it needs
 
-The café pays this from its own wallet. We cannot fund it.
+The brand pays this from its own wallet. We cannot fund it.
 
 | | `register:false` | `register:true` |
 |---|---|---|
@@ -112,7 +112,7 @@ will not quote fees for an empty wallet, so the exact figure needs a funded wall
    payments only.
 2. Set the fee cap explicitly: `grantFaceprintSession({ feeSpendLimitWei })`.
    At ~0.76 CELO per mainnet intent the SDK default (1 CELO/day) allows one pay a
-   day. Size it to the café's daily renders.
+   day. Size it to the brand's daily renders.
 3. Use a fresh session key for every grant: a revoked key stays registered in
    the KeyStore, and a `register:true` grant with it fails with
    `KeyStore: key already registered`.
@@ -127,7 +127,7 @@ there, so this goes after the mainnet run.
 1. **Relay fee billed on quoted gas, not gas used.** 2.43M quoted vs 313k used
    for approve + pay (12x); 36x for revoke. Bill used gas, or refund the gap.
 2. **KeyStore fee on mainnet.** 11.56 CELO per key on mainnet vs 0.239 on Sepolia.
-   A café needs 11.56 CELO before its first pay, even with `register:false`,
+   A brand needs 11.56 CELO before its first pay, even with `register:false`,
    because the root key is always registered (`buildFirstActionPrepend`). Allow
    skipping it, or document it at the top of the session docs.
 3. **Grant and revoke intents are untagged.** Only session intents carry

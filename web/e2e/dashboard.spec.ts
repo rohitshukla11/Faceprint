@@ -73,7 +73,7 @@ test("verify page finds a receipt by settle tx and by renderHash", async ({ page
 });
 
 test("brand tab: managed agent with Self ID, ERC-8004, live session, budget, labelled receipts", async ({ page }) => {
-  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "CAFE_ALTANA_ADMIN_KEY" });
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
   await expect(page.getByTestId("managed-notice")).toContainText("its keys sit on the service");
@@ -122,7 +122,7 @@ test("creator: create licence, consent + upload a synthetic photo, revoke delete
 
 test("brand: request a render, live steps, paid by brand", async ({ page }) => {
   test.skip(!process.env.E2E_RENDER, "pays from the Altana session on Sepolia: run with E2E_RENDER=1");
-  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "CAFE_ALTANA_ADMIN_KEY" });
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
   await page.getByTestId("render-licence").fill(RENDER_LICENCE);
@@ -135,7 +135,7 @@ test("brand: request a render, live steps, paid by brand", async ({ page }) => {
 
 test("brand: over the daily cap, the account blocks the agent's pay", async ({ page }) => {
   test.skip(!process.env.E2E_OVERCAP, "run with E2E_OVERCAP=1 once today's session cap is spent");
-  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "CAFE_ALTANA_ADMIN_KEY" });
+  await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
   await expect(page.getByTestId("budget")).toContainText("0.03 USDC of 0.03 USDC");

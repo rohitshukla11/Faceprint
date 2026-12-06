@@ -3,7 +3,7 @@
  * Celo Sepolia only. Tops each role up to its target; never sends more.
  *
  *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain fund            # plan
- *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain fund -- --send [--only=creator-test,cafe Self]
+ *   FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/chain fund -- --send [--only=creator-test,brand Self]
  */
 import { erc20Abi, formatEther, formatUnits, parseEther, type Address } from "viem";
 import { publicClientFor, walletFromEnv } from "../src/chains.js";
@@ -26,11 +26,11 @@ const from = walletFromEnv("DEPLOYER_PRIVATE_KEY", name);
 const TARGETS: { role: string; keyVar?: string; address?: () => Address; celo: string; usdc?: bigint }[] = [
   { role: "faceprint-service", keyVar: "SERVICE_PRIVATE_KEY", celo: "0.25" },
   { role: "anon-bot", keyVar: "ANON_BOT_PRIVATE_KEY", celo: "0.08" },
-  { role: "cafe Altana wallet", keyVar: "CAFE_ALTANA_ADMIN_KEY", celo: "3", usdc: 1_000_000n /* 1 USDC: a USDC-paid relay fee is ~0.6 USDC on Sepolia */ },
+  { role: "brand Altana wallet", keyVar: "BRAND_ALTANA_ADMIN_KEY", celo: "3", usdc: 1_000_000n /* 1 USDC: a USDC-paid relay fee is ~0.6 USDC on Sepolia */ },
   // a second person: registers and revokes licences only, so gas only
   { role: "creator-test", keyVar: "CREATOR_TEST_PRIVATE_KEY", celo: "0.06" },
-  // the cafe agent's Self key as a plain x402 "exact" payer: EIP-3009 signatures, the facilitator pays gas
-  { role: "cafe Self key (exact payer)", address: () => readDeployments(name).agents["cafe-agent"].selfAgentKey as Address, celo: "0", usdc: 100_000n },
+  // the brand agent's Self key as a plain x402 "exact" payer: EIP-3009 signatures, the facilitator pays gas
+  { role: "brand Self key (exact payer)", address: () => readDeployments(name).agents["brand-agent"].selfAgentKey as Address, celo: "0", usdc: 100_000n },
 ];
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 

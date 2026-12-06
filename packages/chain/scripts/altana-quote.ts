@@ -1,5 +1,5 @@
 /**
- * What a brand-new café wallet must hold in CELO to grant a Faceprint session,
+ * What a brand-new brand wallet (e.g. a running club's) must hold in CELO to grant a Faceprint session,
  * with and without KeyStore registration. Quotes only: a throwaway in-memory
  * key, nothing signed or sent, no funds involved.
  *

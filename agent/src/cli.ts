@@ -1,13 +1,13 @@
 /**
  * Brand agent CLI.
- *   pnpm --filter @faceprint/agent render -- --as cafe --licence 2 --format 9:16 --prompt "…" [--url http://localhost:8402] [--out out.svg]
+ *   pnpm --filter @faceprint/agent render -- --as brand --licence 2 --format 9:16 --prompt "…" [--media video] [--url http://localhost:8402] [--out out.svg|out.mp4]
  *
- * --as cafe: signs every request with its Self Agent ID key. Self lives on SELF_CHAIN
+ * --as brand: signs every request with its Self Agent ID key. Self lives on SELF_CHAIN
  *   (default celo mainnet: real documents) even when payments run on Sepolia:
- *   .self/cafe-agent.mainnet.session.json (mainnet) or .self/cafe-agent.session.json (testnet),
- *   names its ERC-8004 identity (deployments: cafe-agent), and on 402 pays the
+ *   .self/brand-agent.mainnet.session.json (mainnet) or .self/brand-agent.session.json (testnet),
+ *   names its ERC-8004 identity (deployments: brand-agent), and on 402 pays the
  *   faceprint-escrow job from the account's Altana wallet with its session key
- *   (CAFE_AGENT_SESSION_KEY + .agent/cafe-agent.altana-session.json from grant:session):
+ *   (BRAND_AGENT_SESSION_KEY + .agent/brand-agent.altana-session.json from grant:session):
  *   approve + FaceprintRegistry.pay in one tagged intent, then retries with the tx hash.
  * --as anon: the anon-bot. No Self Agent ID: sends no Self signature, gets refused.
  *
@@ -24,8 +24,22 @@ import { runRender, type CoreResult, type Payment } from "./core.js";
 const ROOT = new URL("../../", import.meta.url);
 export { ESCROW_SCHEME } from "./core.js";
 
+/** The demo brand: a local running club. Its default ad brief (9:16 image; a video animates this frame). */
+export const DEMO_BRAND = "a local running club";
+export const DEMO_IMAGE_PROMPT = "9:16 ad: the creator running along a riverside path at sunrise, motion, bright morning light, tagline 'Run your city'";
+/** The demo licence's do-not list: no alcohol, no medical or performance claims, no politics. */
+export const DEMO_DO_NOT_LIST = {
+  categories: ["alcohol", "claims", "politics"] as ("alcohol" | "claims" | "politics")[],
+  keywords: ["injury-proof", "performance-enhancing"],
+  video: { allowed: true, multiplier: 3 },
+};
+/** The video brief: animates the image above (runner in motion, 4 s). */
+export const DEMO_VIDEO_PROMPT = `${DEMO_IMAGE_PROMPT}. Video: the runner keeps running toward the camera along the river, steady stride, 4 seconds`;
+
 export type RenderArgs = {
-  as: "cafe" | "anon"; licence: string; format: string; prompt: string; url: string; out?: string; quiet?: boolean;
+  as: "brand" | "anon"; licence: string; format: string; prompt: string; url: string; out?: string; quiet?: boolean;
+  /** video: 4 s 9:16 clip from the licensed image (price × the licence's video multiplier) */
+  media?: "image" | "video";
   /** escrow (default): Altana session pays FaceprintRegistry.pay. exact: standard x402 from a plain wallet (the agent's Self key). */
   pay?: "escrow" | "exact";
 };
@@ -44,14 +58,14 @@ const json = (p: URL) => JSON.parse(readFileSync(p, "utf8"));
 const deployments = (name: ChainName) => json(new URL(`deployments/${name === "celo" ? "mainnet" : "sepolia"}.json`, ROOT));
 
 export const selfChain = (): ChainName => ((process.env.SELF_CHAIN ?? "celo") === "celoSepolia" ? "celoSepolia" : "celo");
-export const selfSessionFile = (c: ChainName = selfChain()) => `.self/cafe-agent${c === "celo" ? ".mainnet" : ""}.session.json`;
+export const selfSessionFile = (c: ChainName = selfChain()) => `.self/brand-agent${c === "celo" ? ".mainnet" : ""}.session.json`;
 
 function selfKey(): Hex {
   const c = selfChain();
   const p = new URL(selfSessionFile(c), ROOT);
-  if (!existsSync(p)) throw new Error(`no ${selfSessionFile(c)}: register the cafe agent with Self on ${c} first`);
+  if (!existsSync(p)) throw new Error(`no ${selfSessionFile(c)}: register the brand agent with Self on ${c} first`);
   const privateKey = json(p).secrets?.agentPrivateKey as Hex | undefined;
-  if (!privateKey) throw new Error("cafe Self session has no agent key");
+  if (!privateKey) throw new Error("brand agent Self session has no agent key");
   return privateKey;
 }
 function selfAgentFor(): SelfAgent {
@@ -59,12 +73,12 @@ function selfAgentFor(): SelfAgent {
 }
 
 function altanaSession(name: ChainName) {
-  const p = new URL(".agent/cafe-agent.altana-session.json", ROOT);
-  if (!existsSync(p)) throw new Error("no .agent/cafe-agent.altana-session.json: run `pnpm --filter @faceprint/chain grant:session -- --send`");
+  const p = new URL(".agent/brand-agent.altana-session.json", ROOT);
+  if (!existsSync(p)) throw new Error("no .agent/brand-agent.altana-session.json: run `pnpm --filter @faceprint/chain grant:session -- --send`");
   const stored = json(p) as { chain: string; session: StoredSession };
   if (stored.chain !== name) throw new Error(`stored Altana session is for ${stored.chain}`);
-  const k = process.env.CAFE_AGENT_SESSION_KEY;
-  if (!k || !/^0x[0-9a-fA-F]{64}$/.test(k)) throw new Error("CAFE_AGENT_SESSION_KEY missing");
+  const k = process.env.BRAND_AGENT_SESSION_KEY;
+  if (!k || !/^0x[0-9a-fA-F]{64}$/.test(k)) throw new Error("BRAND_AGENT_SESSION_KEY missing");
   if (stored.session.expiry * 1000 < Date.now()) throw new Error("Altana session expired: grant a new one");
   return sessionFromStored(stored.session, k as Hex);
 }
@@ -74,8 +88,8 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
   const d = deployments(name);
   const log = (...m: unknown[]) => { if (!a.quiet) console.log(...m); };
   const endpoint = new URL("/render", a.url).toString();
-  const self = a.as === "cafe" ? selfAgentFor() : undefined;
-  const erc8004AgentId = d.agents?.[a.as === "cafe" ? "cafe-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
+  const self = a.as === "brand" ? selfAgentFor() : undefined;
+  const erc8004AgentId = d.agents?.[a.as === "brand" ? "brand-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
   // the anon bot has no Self ID and is refused before any 402, so it never pays
   const pay: Payment = a.as === "anon"
     ? { kind: "none" }
@@ -84,27 +98,34 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
       : { kind: "escrow", chain: name, registry: d.registry.address, session: altanaSession(name) };
   log(`→ ${a.as} POST ${endpoint} licence #${a.licence} ${a.format}${self ? ` (Self agent ${self.address} on ${selfChain()})` : " (no Self)"}`);
   const r = await runRender({
-    endpoint, licenceId: a.licence, format: a.format, prompt: a.prompt, self, erc8004AgentId, pay,
+    endpoint, licenceId: a.licence, format: a.format, prompt: a.prompt, media: a.media, self, erc8004AgentId, pay,
     onStep: (s) => log(`  ${s.state === "fail" ? "✗" : s.state === "ok" ? "✓" : "…"} ${s.step}: ${s.detail}`),
   });
-  if (r.status === 200 && a.out && r.body?.image) writeFileSync(a.out, Buffer.from(r.body.image.base64, "base64"));
+  if (r.status === 200 && a.out && r.body?.video?.url) {
+    const v = await fetch(r.body.video.url);
+    if (!v.ok) throw new Error(`video download failed: HTTP ${v.status}`);
+    writeFileSync(a.out, Buffer.from(await v.arrayBuffer()));
+  } else if (r.status === 200 && a.out && r.body?.image) writeFileSync(a.out, Buffer.from(r.body.image.base64, "base64"));
   return r;
 }
 
 function parseArgs(argv: string[]): RenderArgs {
   const get = (k: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : argv.find((x) => x.startsWith(`--${k}=`))?.slice(k.length + 3); };
-  const as = get("as");
-  if (as !== "cafe" && as !== "anon") throw new Error("--as cafe|anon");
+  const raw = get("as");
+  const as = raw === "cafe" ? "brand" : raw; // old name, still accepted
+  if (as !== "brand" && as !== "anon") throw new Error("--as brand|anon");
   const licence = get("licence"), format = get("format") ?? "9:16", prompt = get("prompt");
-  if (!licence || !prompt) throw new Error('usage: render --as cafe|anon --licence N --format 9:16 --prompt "…" [--url] [--out]');
+  if (!licence || !prompt) throw new Error('usage: render --as brand|anon --licence N --format 9:16 --prompt "…" [--media image|video] [--url] [--out]');
+  const media = get("media") ?? "image";
+  if (media !== "image" && media !== "video") throw new Error("--media image|video");
   const pay = get("pay") ?? "escrow";
   if (pay !== "escrow" && pay !== "exact") throw new Error("--pay escrow|exact");
-  return { as, licence, format, prompt, pay, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out") };
+  return { as, licence, format, prompt, pay, media, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out") };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const argv = process.argv.slice(2).filter((x) => x !== "--");
-  if (argv[0] !== "render") { console.error("usage: render --as cafe|anon …"); process.exit(2); }
+  if (argv[0] !== "render") { console.error("usage: render --as brand|anon …"); process.exit(2); }
   const r = await render(parseArgs(argv.slice(1)));
   const { image, ...rest } = r.body ?? {};
   console.log(JSON.stringify({ status: r.status, step: r.step, payTx: r.payTx, ...rest, image: image ? `${image.mime}, ${image.base64.length} b64 chars` : undefined }, null, 2));

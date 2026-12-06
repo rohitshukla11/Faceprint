@@ -21,7 +21,7 @@ There is one user account type: the same wallet can license its own face
 | `contracts/` | Foundry project: `FaceprintRegistry.sol` (licences, revoke, settle, receipts) |
 | `packages/chain/` | Shared viem clients, chain config, `tagged.ts` (the only way to send a tx) |
 | `service/` | Render service: Self Agent ID check, per-human quota, licence terms + do-not list, x402 v2 (`exact` + `faceprint-escrow`), mock renderer ([docs/SERVICE.md](docs/SERVICE.md)) |
-| `agent/` | Brand agent CLI: `render --as cafe\|anon`; Self-signed requests, escrow paid from the account's Altana wallet with a session key |
+| `agent/` | Brand agent CLI: `render --as brand\|anon`; Self-signed requests, escrow paid from the account's Altana wallet with a session key |
 | `web/` | Dashboard (Next.js + wagmi): one login, Creator and Brand tabs, Verify page, Playwright tests ([docs/DASHBOARD.md](docs/DASHBOARD.md)) |
 | `scripts/` | `demo-sepolia.ts` (end-to-end demo), `check-tags.sh` |
 | `docs/` | `ACCOUNTS.md`, `SERVICE.md`, `ALTANA-SPIKE.md`, `REFERENCE.md`, `RESEARCH.md`, `HACKATHON.md` |

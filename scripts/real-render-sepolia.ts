@@ -3,7 +3,7 @@
  *   1. a synthetic reference face (Gemini; no real person) — or --mock-face for a placeholder
  *   2. creator-test registers a licence and uploads the face behind a signed consent
  *      (plain-English terms; stored encrypted outside the repo)
- *   3. the cafe agent (Self #269) pays (x402 exact) and gets one 9:16 cafe ad
+ *   3. the brand agent (a local running club; Self #269) pays (x402 exact) and gets one 9:16 running ad
  *   4. creator-test revokes: renders refused, reference photo deleted, preview links dead
  * Prints the measured cost of every image.
  *
@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { parseEventLogs } from "viem";
-import { render } from "../agent/src/cli.js";
+import { DEMO_DO_NOT_LIST, DEMO_IMAGE_PROMPT, render } from "../agent/src/cli.js";
 import { consentMessage, encodeDoNotList, mediaHash } from "../packages/chain/src/index.js";
 import { walletFromEnv } from "../packages/chain/src/chains.js";
 import { NETWORKS } from "../packages/chain/src/networks.js";
@@ -82,7 +82,7 @@ else {
 
 // 2. creator-test licenses it
 const creator = walletFromEnv("CREATOR_TEST_PRIVATE_KEY", name);
-const dnl = encodeDoNotList({ categories: ["alcohol", "gambling", "minors", "politics"], keywords: [] });
+const dnl = encodeDoNotList(DEMO_DO_NOT_LIST);
 const reuse = argv.find((a) => a.startsWith("--licence="))?.slice(10); // reuse a creator-test licence from an interrupted run
 let licenceId: bigint;
 if (reuse) licenceId = BigInt(reuse);
@@ -101,16 +101,16 @@ const up = await fetch(new URL(`/media/${licenceId}`, url), { method: "POST", he
   body: JSON.stringify({ images: [{ mime: face.mime, base64: Buffer.from(face.bytes).toString("base64") }], timestamp, signature }) });
 ok(up.ok, `reference uploaded with signed consent: ${up.status} ${JSON.stringify(await up.json())}`);
 
-// 3. the cafe agent orders one 9:16 cafe ad
-const r = await render({ as: "cafe", pay: "exact", licence: licenceId.toString(), format: "9:16", url, quiet: true,
-  prompt: "Vertical social ad for a neighbourhood cafe: the model holds a fresh flat white at the counter, morning light, warm tones, space for a headline at the top" });
+// 3. the brand agent orders one 9:16 running ad
+const r = await render({ as: "brand", pay: "exact", licence: licenceId.toString(), format: "9:16", url, quiet: true,
+  prompt: DEMO_IMAGE_PROMPT });
 const rc = r.body?.receipt;
-ok(r.status === 200, `9:16 cafe ad: ${r.status} ${rc ? `renderer ${rc.renderer}, label "${rc.label}", cost $${rc.renderCostUsd ?? "0 (mock)"}, settle ${txUrl(name, rc.txHash)}` : JSON.stringify(r.body)}`);
+ok(r.status === 200, `9:16 running ad: ${r.status} ${rc ? `renderer ${rc.renderer}, label "${rc.label}", cost $${rc.renderCostUsd ?? "0 (mock)"}, settle ${txUrl(name, rc.txHash)}` : JSON.stringify(r.body)}`);
 if (r.body?.image) {
   const ext = r.body.image.mime === "image/svg+xml" ? "svg" : "png";
-  writeFileSync(join(outDir, `cafe-ad-licence-${licenceId}.${ext}`), Buffer.from(r.body.image.base64, "base64"), { mode: 0o600 });
+  writeFileSync(join(outDir, `running-ad-licence-${licenceId}.${ext}`), Buffer.from(r.body.image.base64, "base64"), { mode: 0o600 });
 }
-if (rc?.renderCostUsd) costs.push({ image: "9:16 cafe ad", usd: rc.renderCostUsd });
+if (rc?.renderCostUsd) costs.push({ image: "9:16 running ad", usd: rc.renderCostUsd });
 
 // 4. revoke: refused, photo deleted, links dead
 const login = async () => {
@@ -127,7 +127,7 @@ await confirmTagged(name, revTx);
 const purge = await (await fetch(new URL(`/media/${licenceId}/revoked`, url), { method: "POST" })).json();
 ok(purge.purged === true && purge.deleted === 1, `revoked (${txUrl(name, revTx)}): reference photo deleted ${JSON.stringify(purge)}`);
 ok(!!link && (await fetch(new URL(link, url))).status === 404, "old preview link is dead (404)");
-const after = await render({ as: "cafe", pay: "exact", licence: licenceId.toString(), format: "9:16", url, quiet: true, prompt: "another cafe ad" });
+const after = await render({ as: "brand", pay: "exact", licence: licenceId.toString(), format: "9:16", url, quiet: true, prompt: "another running ad" });
 ok(after.status === 403 && after.body?.error === "revoked", `render after revoke refused: ${after.status} ${JSON.stringify(after.body)}`);
 
 console.log("cost per image:", costs.length ? costs.map((c) => `${c.image} $${c.usd}`).join("; ") : "none (mock)");

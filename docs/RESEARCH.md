@@ -126,7 +126,7 @@ constant.
 - The SDK defaults to **mainnet**; the CLI defaults to **testnet**.
 - Mainnet needs a real passport or ID; testnet accepts mock documents.
 
-**Registration (linked mode: human = café owner, agent = separate key).**
+**Registration (linked mode: human = brand owner, agent = separate key).**
 - `requestRegistration({ mode: "linked", humanAddress, network,
   disclosures: { minimumAge, ofac } })` returns a `RegistrationSession` with
   `deepLink`/`scanUrl`, `waitForCompletion()` (resolves to
@@ -487,7 +487,7 @@ and read-only mainnet calls.
   So a passport and an Aadhaar for the same person give two different
   nullifiers.
 
-**Decision for Faceprint (both the service agent and café owners).**
+**Decision for Faceprint (both the service agent and brand owners).**
 - **Register** with `{ minimumAge: 18, ofac: true }` (config 4). Per Hub
   source, Aadhaar passes it when the name+DOB/YOB OFAC checks are clean.
   - No Aadhaar agent on config 4 was found on mainnet yet. Fallback:

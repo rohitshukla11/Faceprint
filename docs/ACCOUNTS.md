@@ -52,19 +52,19 @@ with brand-paid ones.
 ## Sepolia demo
 
 One wallet, `0x68343Aa0…10f2`, is the account: it holds licence #1 on registry
-v2 and owns `cafe-agent` (ERC-8004 #1231, moved there from a retired key), whose
+v2 and owns `brand-agent` (ERC-8004 #1231, moved there from a retired key), whose
 `agentWallet` is the account's Altana wallet `0xe17446C4…eecC`
 ([`0x5892488f`](https://celo-sepolia.blockscout.com/tx/0x5892488fe460abc2a0430c7012155c88ffc890924f7ef55eca14cac838ffdd3c),
 signed by that wallet). It is also the Self human for both Self registrations. On Sepolia the same key happens
 to be the platform deployer too; on mainnet the deployer is a separate key.
 
 Retired (extra user wallets from before this model, swept to the account):
-`0x6D9e963A…7fC3` (old `cafe-agent` owner) and `0x1A840eC6…729b` (synthetic
+`0x6D9e963A…7fC3` (old `brand-agent` owner) and `0x1A840eC6…729b` (synthetic
 creator). The Altana spike ran before this change; see [ALTANA-SPIKE.md](ALTANA-SPIKE.md).
 
 ## Mainnet real job
 
-Two independent people, each with their own account of this same type: a café
+Two independent people, each with their own account of this same type: a running club's
 owner acting as brand, and a creator acting as creator. Each signs with their
 own wallet on their own machine; Faceprint's mainnet key file holds platform
 keys only.
