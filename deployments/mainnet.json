@@ -160,6 +160,14 @@
             "facilitatorPayment": "success"
           }
         }
+      },
+      "demo-video": {
+        "url": "https://faceprint.onrender.com/api",
+        "fund": {
+          "tx": "0x48386daed47a0ae74e926e683f6cf6f6802972b957b958e2471dbf172189a2a1",
+          "to": "0x8d6D833d838875629b8668Afbc4116cC046Be602",
+          "usdt": "0.06"
+        }
       }
     }
   },

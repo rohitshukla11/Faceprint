@@ -37,6 +37,9 @@ const at = (path: string) => `${url}${path}`; // keeps a path prefix such as <si
 const step = arg("step");
 const send = process.argv.includes("--send");
 const PRICE = 20_000n; // 0.02 USDT, the licence price
+// --usdt=0.06 funds a video instead (licence #1: price × 3); capped at 0.06
+const FUND = BigInt(Math.round(Number(arg("usdt", "0.02")) * 1e6));
+if (FUND <= 0n || FUND > 60_000n) throw new Error("--usdt must be > 0 and ≤ 0.06");
 const FACE = "web/public/creators/rohit.jpg"; // the account holder's own photo, with consent
 
 const pub = publicClientFor(name);
@@ -95,9 +98,9 @@ if (!licence) throw new Error("no own-face mainnet licence in deployments/mainne
 if (rec[step]) throw new Error(`step ${step} already done (${JSON.stringify(rec[step])}); never re-run a send`);
 
 if (step === "fund") {
-  if ((await bal(agentKey)) >= PRICE) throw new Error("agent #269's Self key already holds ≥ 0.02 USDT");
-  const hash = await writeTagged(walletFromEnv("USER_PRIVATE_KEY", name), { address: usdt, abi: erc20Abi, functionName: "transfer", args: [agentKey, PRICE] });
-  rec.fund = { tx: hash, to: agentKey, usdt: "0.02" }; save();
+  if ((await bal(agentKey)) >= FUND) throw new Error(`agent #269's Self key already holds ≥ ${formatUnits(FUND, 6)} USDT`);
+  const hash = await writeTagged(walletFromEnv("USER_PRIVATE_KEY", name), { address: usdt, abi: erc20Abi, functionName: "transfer", args: [agentKey, FUND] });
+  rec.fund = { tx: hash, to: agentKey, usdt: formatUnits(FUND, 6) }; save();
   await confirmTagged(name, hash);
   console.log(`funded agent #269's Self key: ${txUrl(name, hash)}`);
 } else if (step === "photo") {

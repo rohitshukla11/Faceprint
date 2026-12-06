@@ -83,6 +83,21 @@ https://faceprint.onrender.com/verify?q=0xb8dd61d909524a1f19d08ea62b8d7c98cf05fd
 `verify:tx`: the funding and `settleDirect` carry `celo_ec48d82b2245`; the
 facilitator's payment succeeded with no tag.
 
+### Funding for the demo-video render, 7 Dec 2026
+
+A video under licence #1 costs 0.06 USDT (0.02 × 3). The account topped up
+with a swap, then funded agent #269's Self key. The script recorded this
+under `exactRender.runs.demo-video`. The render itself happens in the demo
+video.
+
+| Step | From | Transaction |
+|---|---|---|
+| `CELO.approve(SwapRouter02, 0.6 CELO)` | user `0x6834…10f2` | [0x5f2d…dbdb](https://celo.blockscout.com/tx/0x5f2d98a67057732e8c5a80117822c566eb624cbaba7e24b5c4d5c009629fdbdb) |
+| `SwapRouter02.exactInputSingle` 0.6 CELO → 0.029377 USDT | user | [0x176c…6936](https://celo.blockscout.com/tx/0x176c5694421e9b0be731f60edfc07b563cdd482ff785a114fd1b003041bc6936) |
+| 0.06 USDT to the brand agent's Self key `0x8d6D…e602` (Self #269) | user | [0x4838…a2a1](https://celo.blockscout.com/tx/0x48386daed47a0ae74e926e683f6cf6f6802972b957b958e2471dbf172189a2a1) |
+
+`verify:tx`: all three succeeded and carry `celo_ec48d82b2245`.
+
 ## Altana track: brand agent pays from an Altana session, 6 Dec 2026
 
 The account holder is both the brand and the creator, so the paid render is
