@@ -10,6 +10,7 @@ keystore/
 node_modules/
 dist/
 .next/
+.next-*/
 out/
 *.tsbuildinfo
 coverage/

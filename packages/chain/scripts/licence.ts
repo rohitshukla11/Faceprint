@@ -11,7 +11,7 @@
  * --dnl-keywords="energy drink,rival brand"; --video=3 allows video at 3× the price; stored on-chain as a data: URI with
  * its keccak256, which the render service checks before matching prompts.
  *
- * Synthetic faces only: the do-not list and URI here describe a synthetic persona.
+ * Synthetic faces only, except --own-face: the account holder licensing their own face, with consent.
  */
 import { encodeFunctionData, formatEther, parseEventLogs } from "viem";
 import { publicClientFor, walletFromEnv } from "../src/chains.js";
@@ -19,7 +19,7 @@ import { DNL_CATEGORIES, encodeDoNotList } from "../src/dnl.js";
 import { NETWORKS } from "../src/networks.js";
 import { faceprintRegistryAbi } from "../src/registry.js";
 import { tagData, writeTagged } from "../src/tagged.js";
-import { addressOf, confirmTagged, loadEnv, readDeployments, txUrl, writeDeployments } from "./lib.js";
+import { addressOf, confirmTagged, loadEnv, loadUserKey, readDeployments, txUrl, writeDeployments } from "./lib.js";
 
 const name = loadEnv();
 const pub = publicClientFor(name);
@@ -36,6 +36,9 @@ const as = arg("as", "user")!;
 if (as !== "user" && as !== "creator-test") throw new Error("--as=user|creator-test");
 if (as === "creator-test" && name !== "celoSepolia") throw new Error("creator-test is a Sepolia-only test wallet");
 const keyVar = as === "creator-test" ? "CREATOR_TEST_PRIVATE_KEY" : "USER_PRIVATE_KEY";
+if (keyVar === "USER_PRIVATE_KEY") loadUserKey();
+// --own-face: the creator licenses their own face (with consent), recorded as synthetic:false
+const ownFace = process.argv.includes("--own-face");
 const user = addressOf(keyVar);
 const fees = await pub.estimateFeesPerGas();
 
@@ -62,7 +65,7 @@ if (cmd === "register") {
   if (!log) throw new Error(`no LicenceRegistered event in ${hash}`);
   const id = log.args.licenceId;
   console.log(`licence #${id} by ${user}  ${txUrl(name, hash)}`);
-  d.licences = [...(d.licences ?? []), { id, registry, creator: user, as, priceAtomic: price, cap, formats, expiry, tx: hash, synthetic: true }];
+  d.licences = [...(d.licences ?? []), { id, registry, creator: user, as, priceAtomic: price, cap, formats, expiry, tx: hash, synthetic: !ownFace, ...(ownFace ? { note: "the account holder's own face, with consent" } : {}) }];
   writeDeployments(name, d);
 } else {
   const id = BigInt(arg("id") ?? (() => { throw new Error("--id required"); })());

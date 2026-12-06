@@ -12,6 +12,8 @@
     "typecheck": "pnpm -r typecheck",
     "demo:sepolia": "tsx scripts/demo-sepolia.ts",
     "exact:sepolia": "tsx scripts/exact-sepolia.ts",
+    "quota:demo": "tsx scripts/quota-demo.ts",
+    "exact:mainnet": "tsx scripts/exact-mainnet.ts",
     "real:sepolia": "tsx scripts/real-render-sepolia.ts"
   },
   "devDependencies": {

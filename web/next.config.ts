@@ -15,6 +15,8 @@ const dep = new URL(`deployments/${chain === "celo" ? "mainnet" : "sepolia"}.jso
 const deployments = existsSync(dep) ? JSON.parse(readFileSync(dep, "utf8")) : {};
 
 const config: NextConfig = {
+  // NEXT_DIST_DIR: a second instance (e.g. mainnet on :3001 beside Sepolia on :3000) needs its own build folder
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   transpilePackages: ["@faceprint/chain"],
   // the workspace packages are ESM TypeScript with ".js" import specifiers (NodeNext): map them to .ts
   webpack: (cfg) => {

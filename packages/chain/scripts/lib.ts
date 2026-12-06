@@ -18,6 +18,17 @@ export function loadEnv(): ChainName {
   return name;
 }
 
+/**
+ * The user's own account key lives in .env.celoSepolia.keys (the same wallet on both networks);
+ * on mainnet it is read from there, as fund-mainnet.ts and swap-mainnet.ts do. Never printed.
+ */
+export function loadUserKey(): void {
+  if (process.env.USER_PRIVATE_KEY) return;
+  const line = readFileSync(new URL(".env.celoSepolia.keys", ROOT), "utf8").split("\n").find((l) => l.startsWith("USER_PRIVATE_KEY="));
+  if (!line) throw new Error("USER_PRIVATE_KEY not found in .env.celoSepolia.keys");
+  process.env.USER_PRIVATE_KEY = line.slice("USER_PRIVATE_KEY=".length).trim();
+}
+
 export function key(name: string): Hex {
   const k = process.env[name];
   if (!k || !/^0x[0-9a-fA-F]{64}$/.test(k)) throw new Error(`${name} missing: run keys:gen`);

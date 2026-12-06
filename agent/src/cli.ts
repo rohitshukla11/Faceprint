@@ -9,6 +9,8 @@
  *   faceprint-escrow job from the account's Altana wallet with its session key
  *   (BRAND_AGENT_SESSION_KEY + .agent/brand-agent.altana-session.json from grant:session):
  *   approve + FaceprintRegistry.pay in one tagged intent, then retries with the tx hash.
+ * --self-agent <name>: sign with .self/<name>[.mainnet].session.json instead of brand-agent
+ *   (e.g. brand-agent-b: a second agent of the same human, which shares the per-human quota).
  * --as anon: the anon-bot. No Self Agent ID: sends no Self signature, gets refused.
  *
  * Never prints keys.
@@ -42,6 +44,8 @@ export type RenderArgs = {
   media?: "image" | "video";
   /** escrow (default): Altana session pays FaceprintRegistry.pay. exact: standard x402 from a plain wallet (the agent's Self key). */
   pay?: "escrow" | "exact";
+  /** which Self session signs (default brand-agent) */
+  selfAgent?: string;
 };
 export type RenderResult = CoreResult;
 
@@ -58,18 +62,21 @@ const json = (p: URL) => JSON.parse(readFileSync(p, "utf8"));
 const deployments = (name: ChainName) => json(new URL(`deployments/${name === "celo" ? "mainnet" : "sepolia"}.json`, ROOT));
 
 export const selfChain = (): ChainName => ((process.env.SELF_CHAIN ?? "celo") === "celoSepolia" ? "celoSepolia" : "celo");
-export const selfSessionFile = (c: ChainName = selfChain()) => `.self/brand-agent${c === "celo" ? ".mainnet" : ""}.session.json`;
+export const selfSessionFile = (c: ChainName = selfChain(), agent = "brand-agent") => {
+  if (!/^[a-z0-9-]+$/.test(agent)) throw new Error("--self-agent: lowercase letters, digits and dashes only");
+  return `.self/${agent}${c === "celo" ? ".mainnet" : ""}.session.json`;
+};
 
-function selfKey(): Hex {
+function selfKey(agent?: string): Hex {
   const c = selfChain();
-  const p = new URL(selfSessionFile(c), ROOT);
-  if (!existsSync(p)) throw new Error(`no ${selfSessionFile(c)}: register the brand agent with Self on ${c} first`);
+  const p = new URL(selfSessionFile(c, agent), ROOT);
+  if (!existsSync(p)) throw new Error(`no ${selfSessionFile(c, agent)}: register the agent with Self on ${c} first`);
   const privateKey = json(p).secrets?.agentPrivateKey as Hex | undefined;
   if (!privateKey) throw new Error("brand agent Self session has no agent key");
   return privateKey;
 }
-function selfAgentFor(): SelfAgent {
-  return new SelfAgent({ privateKey: selfKey(), network: selfChain() === "celo" ? "mainnet" : "testnet" });
+function selfAgentFor(agent?: string): SelfAgent {
+  return new SelfAgent({ privateKey: selfKey(agent), network: selfChain() === "celo" ? "mainnet" : "testnet" });
 }
 
 function altanaSession(name: ChainName) {
@@ -88,13 +95,15 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
   const d = deployments(name);
   const log = (...m: unknown[]) => { if (!a.quiet) console.log(...m); };
   const endpoint = new URL("/render", a.url).toString();
-  const self = a.as === "brand" ? selfAgentFor() : undefined;
-  const erc8004AgentId = d.agents?.[a.as === "brand" ? "brand-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
+  const self = a.as === "brand" ? selfAgentFor(a.selfAgent) : undefined;
+  // the ERC-8004 identity in deployments belongs to brand-agent; another Self agent sends none
+  const erc8004AgentId = a.selfAgent && a.selfAgent !== "brand-agent" ? undefined
+    : d.agents?.[a.as === "brand" ? "brand-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
   // the anon bot has no Self ID and is refused before any 402, so it never pays
   const pay: Payment = a.as === "anon"
     ? { kind: "none" }
     : a.pay === "exact"
-      ? { kind: "exact", account: privateKeyToAccount(selfKey()), attributionCode: process.env.ATTRIBUTION_CODE }
+      ? { kind: "exact", account: privateKeyToAccount(selfKey(a.selfAgent)), attributionCode: process.env.ATTRIBUTION_CODE }
       : { kind: "escrow", chain: name, registry: d.registry.address, session: altanaSession(name) };
   log(`→ ${a.as} POST ${endpoint} licence #${a.licence} ${a.format}${self ? ` (Self agent ${self.address} on ${selfChain()})` : " (no Self)"}`);
   const r = await runRender({
@@ -123,7 +132,7 @@ function parseArgs(argv: string[]): RenderArgs {
   if (media !== "image" && media !== "video") throw new Error("--media image|video");
   const pay = get("pay") ?? "escrow";
   if (pay !== "escrow" && pay !== "exact") throw new Error("--pay escrow|exact");
-  return { as, licence, format, prompt, pay, media, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out") };
+  return { as, licence, format, prompt, pay, media, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out"), selfAgent: get("self-agent") };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
