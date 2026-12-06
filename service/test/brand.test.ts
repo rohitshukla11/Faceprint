@@ -24,7 +24,7 @@ const other = privateKeyToAccount(("0x" + "32".repeat(32)) as Hex);
 const creator = "0x84278A4a70e93E2a3A37E91239eC7e425664779B" as Address;
 const WALLET = "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC" as Address;
 const config: ServiceConfig = {
-  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", registry: REGISTRY, dataDir: "",
+  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", basePath: "", videoEnabled: true, registry: REGISTRY, dataDir: "",
   quotaPerHumanPerDay: 10, escrowQuoteTtlSeconds: 600, facilitatorUrl: "x", attributionCode: "celo_x", renderReal: false, realMaxImagesPerDay: 20, realMaxUsdMicrosPerDay: 1_000_000,
 };
 const chain = { serviceAddress: "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f", renderStatus: async () => 0 } as unknown as ServiceChain;

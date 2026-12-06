@@ -20,7 +20,7 @@ export function Creators() {
       </div>
       {error ? <div className="errbox">{error}</div> : !entries ? <div className="surface" style={{ height: 160 }} /> : (
         <ul className="ccards" data-testid="creators">
-          {entries.map((e) => <CreatorCard key={e.profile.address} e={e} />)}
+          {entries.map((e) => <CreatorCard key={`${e.profile.address}-${e.profile.name}`} e={e} />)}
         </ul>
       )}
     </AppShell>

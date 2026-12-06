@@ -43,7 +43,7 @@ export type RenderArgs = {
   /** video: 4 s 9:16 clip from the licensed image (price × the licence's video multiplier) */
   media?: "image" | "video";
   /** escrow (default): Altana session pays FaceprintRegistry.pay. exact: standard x402 from a plain wallet (the agent's Self key). */
-  pay?: "escrow" | "exact";
+  pay?: "escrow" | "exact" | "quote";
   /** which Self session signs (default brand-agent) */
   selfAgent?: string;
 };
@@ -96,13 +96,15 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
   const name = loadAgentEnv();
   const d = deployments(name);
   const log = (...m: unknown[]) => { if (!a.quiet) console.log(...m); };
-  const endpoint = new URL("/render", a.url).toString();
+  // keep any path prefix (the hosted service lives at <site>/api): never new URL("/render", url)
+  const endpoint = `${a.url.replace(/\/+$/, "")}/render`;
   const self = a.as === "brand" ? selfAgentFor(a.selfAgent) : undefined;
   // the ERC-8004 identity in deployments belongs to brand-agent; another Self agent sends none
   const erc8004AgentId = a.selfAgent && a.selfAgent !== "brand-agent" ? undefined
     : d.agents?.[a.as === "brand" ? "brand-agent" : "anon-bot"]?.erc8004AgentId as string | number | undefined;
   // the anon bot has no Self ID and is refused before any 402, so it never pays
-  const pay: Payment = a.as === "anon"
+  // --pay quote: a signed brand request that stops at the 402 (nothing is paid)
+  const pay: Payment = a.as === "anon" || a.pay === "quote"
     ? { kind: "none" }
     : a.pay === "exact"
       ? { kind: "exact", account: privateKeyToAccount(selfKey(a.selfAgent)), attributionCode: process.env.ATTRIBUTION_CODE }
@@ -133,7 +135,7 @@ function parseArgs(argv: string[]): RenderArgs {
   const media = get("media") ?? "image";
   if (media !== "image" && media !== "video") throw new Error("--media image|video");
   const pay = get("pay") ?? "escrow";
-  if (pay !== "escrow" && pay !== "exact") throw new Error("--pay escrow|exact");
+  if (pay !== "escrow" && pay !== "exact" && pay !== "quote") throw new Error("--pay escrow|exact|quote");
   return { as, licence, format, prompt, pay, media, url: get("url") ?? process.env.FACEPRINT_SERVICE_URL ?? "http://localhost:8402", out: get("out"), selfAgent: get("self-agent") };
 }
 

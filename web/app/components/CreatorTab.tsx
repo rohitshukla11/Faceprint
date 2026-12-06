@@ -93,7 +93,7 @@ export function CreatorTab({ address, token }: { address: `0x${string}`; token?:
             <a className="chip sky" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">Terms on Celo ↗</a>
             <a className="chip violet" href={addrUrl(address)} target="_blank" rel="noreferrer">Paid to {short(address)} ↗</a>
           </div>
-          <p className="tiny muted">Testnet demo: your licences and every render receipt are public on {NET.chainId === 42220 ? "Celo" : "Celo Sepolia"}. Your reference photos are not: they are stored encrypted.</p>
+          <p className="tiny muted">{NET.chainId === 42220 ? "Celo mainnet" : "Testnet demo"}: your licences and every render receipt are public on {NET.chainId === 42220 ? "Celo" : "Celo Sepolia"}. Your reference photos are not: they are stored encrypted.</p>
         </div>
       </section>
 

@@ -119,41 +119,25 @@ pnpm demo:sepolia -- --send   # anon refused → brand agent paid + receipt → 
 
 Environment: `SERVICE_PRIVATE_KEY`, `ATTRIBUTION_CODE`; optional
 `SELF_CHAIN` (`celo` default, or `celoSepolia`), `FACEPRINT_REGISTRY` (else `deployments/`), `PUBLIC_URL`, `PORT`, `DATA_DIR`,
-`QUOTA_PER_HUMAN_PER_DAY`, `ESCROW_QUOTE_TTL_SECONDS`,
+`QUOTA_PER_HUMAN_PER_DAY`, `ESCROW_QUOTE_TTL_SECONDS`, `BASE_PATH`, `VIDEO_ENABLED`,
 `X402_FACILITATOR_API_KEY`, `UPSTASH_REDIS_REST_URL` / `_TOKEN`.
 
-## Docker
+## Docker and hosting
+
+One container serves the website and the service on one origin: the website
+forwards `/api/*` to the service unchanged. With `BASE_PATH=/api` set, agents
+call `<site>/api/render`, and the Self signature covers the `/api` prefix.
+The repo-root `Dockerfile` builds it, and [HOSTING.md](HOSTING.md) covers the
+runtime variables and the Render setup.
 
 ```bash
-docker build -f service/Dockerfile -t faceprint-service .
-docker run -p 8402:8402 --env-file service.env -v faceprint-data:/data faceprint-service
+docker build -t faceprint .
+docker run -p 10000:10000 --env-file .env.render -v faceprint-data:/data faceprint
 ```
 
-No secrets are in the image (`.dockerignore` drops `.env*`, `.self/`,
-`.agent/`); keys come from the environment at run time.
-
-## Hosting for Sunday (proposal, not deployed)
-
-Other teams' agents need a public HTTPS URL that stays up through judging.
-
-1. **Recommended: Render free web service + Upstash Redis free.** Render builds
-   `service/Dockerfile` straight from the GitHub repo and gives an
-   `*.onrender.com` HTTPS URL. Free instances spin down after 15 minutes idle
-   and take about a minute to wake, and their disk is ephemeral, so state
-   (quotas, escrow quotes, used jobs, refusal logs) goes to Upstash through
-   `UPSTASH_REDIS_REST_URL/TOKEN`. Upstash free is 256 MB and 500K commands a
-   month, far more than a demo needs. The cold start is the cost: callers
-   should retry once, and the README for other teams says so.
-2. **Fallback: Cloudflare quick tunnel from the Mac** (`cloudflared tunnel --url
-   http://localhost:8402`): no account, no cold start, file store on disk. It
-   lasts only while the Mac is awake and online, and the URL changes on every
-   restart.
-3. Not chosen: Koyeb's free instance (one service, scales to zero after an
-   hour), because its 2026 signup terms are unclear (reports of a card hold).
-
-Either way, the service key on the host is the platform `SERVICE_PRIVATE_KEY`
-for Sepolia only, set as a host secret. Setting up a host account and putting the
-key there is the user's step.
+Further environment variables: `BASE_PATH`, `VIDEO_ENABLED=0` (refuses video),
+and `SERVICE_HOST`, which binds the service to an address
+(`127.0.0.1` in the container).
 
 ## Demo run: 5 Dec 2026, Celo Sepolia (`pnpm demo:sepolia -- --send`)
 

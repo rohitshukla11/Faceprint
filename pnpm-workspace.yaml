@@ -6,6 +6,7 @@ packages:
   - web
 allowBuilds:
   esbuild: false
+  "@reown/appkit": false
   ffmpeg-static: true
 minimumReleaseAgeExclude:
   - viem@2.58.10

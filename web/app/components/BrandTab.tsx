@@ -8,7 +8,7 @@ import { formatEther, formatUnits, parseEther, parseUnits, type Address, type He
 import { caip10, registrationRecord, toDataUri } from "@faceprint/chain/erc8004";
 import { NETWORKS } from "@faceprint/chain/networks";
 import { api, sse } from "../lib/api";
-import { NET, REGISTRY, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../lib/config";
+import { NET, REGISTRY, VIDEO_ENABLED, addrUrl, fmtToken, serviceEndpoint, short, txUrl } from "../lib/config";
 import * as altana from "../lib/altana";
 import { registerIdentity, sendCelo, setAgentWallet, transferToken } from "../lib/tx";
 import { Steps, type Step } from "./Steps";
@@ -228,7 +228,9 @@ function WalletCard(p: {
             <dt>Address</dt><dd className="mono" data-testid="altana-address"><a href={addrUrl(wallet!)} target="_blank" rel="noreferrer">{wallet}</a></dd>
             <dt>Balance</dt><dd data-testid="altana-balance">{bal ? `${formatUnits(bal.token, NET.token.decimals)} ${NET.token.symbol} · ${Number(formatEther(bal.celo)).toFixed(3)} CELO` : "…"}</dd>
           </dl>
-          <p className="tiny muted">{NET.token.symbol} pays for renders; CELO pays relay fees (about 0.42 per session grant, 0.19 per paid render on Sepolia).</p>
+          <p className="tiny muted">{NET.token.symbol} pays for renders; CELO pays relay fees ({NET.chainId === 42220
+            ? "measured on mainnet: about 10.8 for the first session grant, which registers the key, then about 0.13 per paid render"
+            : "about 0.42 per session grant, 0.19 per paid render on Sepolia"}).</p>
           <span className="row">
             <button type="button" className="k-quiet" disabled={!!busy} onClick={() => run("fund-usdc", async () => { const r = await transferToken(wallet!, parseUnits("0.1", NET.token.decimals)); setNote({ text: `Sent 0.1 ${NET.token.symbol} to the Altana wallet.`, tx: r.hash }); await loadBal(); })}>+ 0.1 {NET.token.symbol}</button>
             <button type="button" className="k-quiet" disabled={!!busy} onClick={() => run("fund-celo", async () => { const r = await sendCelo(wallet!, parseEther("0.5")); setNote({ text: "Sent 0.5 CELO to the Altana wallet.", tx: r.hash }); await loadBal(); })}>+ 0.5 CELO</button>
@@ -307,7 +309,7 @@ function AgentIdentity(p: { agent: Agent; owner: Address; token: string; adminKe
           <button type="button" className="btn k-ink sm" disabled={!adminKey || !!p.busy} onClick={() => run("erc8004", async () => {
             const selfNet = agent.selfChain === "celo" ? "celo" : "celoSepolia";
             const uri = toDataUri(registrationRecord({
-              name: agent.name, description: "Faceprint brand agent (managed): buys licensed renders", services: [{ name: "faceprint", endpoint: `${SERVICE_URL}/render` }], x402Support: true, active: true,
+              name: agent.name, description: "Faceprint brand agent (managed): buys licensed renders", services: [{ name: "faceprint", endpoint: serviceEndpoint("/render") }], x402Support: true, active: true,
               registrations: agent.status.self.selfAgentId ? [{ agentId: Number(agent.status.self.selfAgentId), agentRegistry: caip10(NETWORKS[selfNet].chainId, NETWORKS[selfNet].self.registry) }] : [],
             }));
             const r = await registerIdentity(uri, p.owner);
@@ -383,12 +385,13 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
   const [picked, setPicked] = useState<Picked>();
   const [format, setFormat] = useState("9:16");
   const { entries } = useCreators();
-  // /creators links here with ?licence=<id>: preselect it if it is active
+  // /creators links here with ?licence=<id>: preselect it if it is active; else the featured creator (listed first)
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("licence");
     const e = entries?.find((x) => x.licences.some((l) => l.id === id));
     const l = e?.licences.find((x) => x.id === id);
     if (e && l && licenceState(l) === "active") setPicked({ profile: e.profile, licence: l });
+    else if (!id) { const f = entries?.find((x) => x.active); if (f?.active) setPicked({ profile: f.profile, licence: f.active }); }
   }, [entries]);
   const [prompt, setPrompt] = useState(DEMO_IMAGE_BRIEF);
   const lic = picked?.licence;
@@ -427,11 +430,11 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
               </option>
             ))}
           </optgroup>
-          <optgroup label="Video">
+          {VIDEO_ENABLED && <optgroup label="Video">
             <option value="video" disabled={!!lic && !videoOk}>
               Video · portrait 9:16, 4 s{lic?.video?.allowed ? ` · ${fmtToken(videoPrice(BigInt(lic.pricePerRender), lic.video.multiplier).toString())} (image price ×${lic.video.multiplier})` : lic ? " · not allowed by this licence" : ""}
             </option>
-          </optgroup>
+          </optgroup>}
         </select></label>
       </div>
       {lic && <span className="small" data-testid="render-price">{video

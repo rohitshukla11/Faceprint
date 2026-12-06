@@ -72,7 +72,7 @@ class FakeFacilitator implements Facilitator {
 
 let chain: FakeChain, verifier: FakeVerifier, facilitator: FakeFacilitator, store: FileStore, dir: string, renderer: Renderer;
 const config: ServiceConfig = {
-  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", registry: REGISTRY, dataDir: "", quotaPerHumanPerDay: 3, escrowQuoteTtlSeconds: 600,
+  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", basePath: "", videoEnabled: true, registry: REGISTRY, dataDir: "", quotaPerHumanPerDay: 3, escrowQuoteTtlSeconds: 600,
   facilitatorUrl: "http://facilitator", attributionCode: "celo_ec48d82b2245", renderReal: false, realMaxImagesPerDay: 20, realMaxUsdMicrosPerDay: 1_000_000,
 };
 const app = () => createApp({ config, chain, verifier, renderer, store, facilitator });
@@ -360,6 +360,14 @@ describe("video renders (Omni mocked)", () => {
     budget = new VideoBudget(store);
   });
 
+  it("VIDEO_ENABLED=0 refuses video even when the licence allows it (public deployment: images only)", async () => {
+    const off = createApp({ config: { ...config, videoEnabled: false }, chain, verifier, renderer, store, facilitator, video: { generator: new OmniVideo("test-key", "gemini-omni-1.2-flash", OMNI_PRICING, omniFetch), budget, store: vstore, refunds, images: istore } });
+    const res = await off.request("/render", { method: "POST", body: vbody(), headers: { "content-type": "application/json", "x-faceprint-agent-id": "1231" } });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "out_of_terms", reason: "video_unavailable" });
+    expect(omniCalls).toHaveLength(0);
+  });
+
   it("quotes a video at price × the licence's multiplier, in both schemes", async () => {
     const res = await vpost();
     expect(res.status).toBe(402);
@@ -504,5 +512,23 @@ describe("video renders (Omni mocked)", () => {
     expect(await vstore.purge(1n)).toBe(1);
     expect((await vapp().request(new URL(url).pathname)).status).toBe(404);
     expect(await vstore.list(1n)).toEqual([]);
+  });
+});
+
+describe("BASE_PATH (one origin: the website forwards /api/* unchanged)", () => {
+  const based = { ...config, basePath: "/api", publicUrl: "https://faceprint.example/api" };
+  it("serves every route under the prefix; the Self signature covers the full path; the x402 resource includes it", async () => {
+    const seen: string[] = [];
+    const v = new (class extends FakeVerifier { async verify(r: { url: string }) { seen.push(r.url); return this.result; } })();
+    const a = createApp({ config: based, chain, verifier: v, renderer, store, facilitator });
+    expect((await a.request("/api/health")).status).toBe(200);
+    expect((await a.request("/health")).status).toBe(404);
+    expect((await a.request("/render", { method: "POST", body: body(), headers: { "content-type": "application/json" } })).status).toBe(404);
+    const res = await a.request("/api/render?x=1", { method: "POST", body: body(), headers: { "content-type": "application/json", "x-faceprint-agent-id": "1231" } });
+    expect(res.status).toBe(402);
+    expect(seen).toEqual(["/api/render?x=1"]);
+    const pr = decodePaymentRequiredHeader(res.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired;
+    expect(pr.resource.url).toBe("https://faceprint.example/api/render");
+    expect((await (await a.request("/api/.well-known/faceprint.json")).json()).endpoint).toBe("https://faceprint.example/api/render");
   });
 });

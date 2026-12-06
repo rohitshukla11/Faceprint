@@ -30,7 +30,8 @@ process.env.FACEPRINT_CHAIN = "celo";
 const name = loadEnv();
 loadUserKey();
 const arg = (k: string, d?: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
-const url = arg("url", "http://localhost:8404")!;
+const url = arg("url", "http://localhost:8404")!.replace(/\/+$/, "");
+const at = (path: string) => `${url}${path}`; // keeps a path prefix such as <site>/api
 const step = arg("step");
 const send = process.argv.includes("--send");
 const PRICE = 20_000n; // 0.02 USDT, the licence price
@@ -51,7 +52,7 @@ const save = () => writeDeployments(name, d);
 const bal = (a: Address) => pub.readContract({ address: usdt, abi: erc20Abi, functionName: "balanceOf", args: [a] });
 
 async function health() {
-  try { return (await (await fetch(new URL("/health", url))).json()) as { chain: string; renderer: string; registry: string }; } catch { return undefined; }
+  try { return (await (await fetch(at("/health"))).json()) as { chain: string; renderer: string; registry: string }; } catch { return undefined; }
 }
 
 if (!step) {
@@ -98,11 +99,11 @@ if (step === "fund") {
   const h = await health();
   if (h?.chain !== "celo") throw new Error(`mainnet service not running at ${url}`);
   const bytes = readFileSync(new URL(FACE, ROOT));
-  const { terms } = (await (await fetch(new URL(`/licences/${licence.id}/terms`, url))).json()) as { terms: string };
+  const { terms } = (await (await fetch(at(`/licences/${licence.id}/terms`))).json()) as { terms: string };
   const timestamp = Math.floor(Date.now() / 1000);
   const message = consentMessage({ licenceId: BigInt(licence.id), terms, imageHashes: [mediaHash(bytes)], timestamp, chainId: net.chainId });
   const signature = await privateKeyToAccount(process.env.USER_PRIVATE_KEY as `0x${string}`).signMessage({ message });
-  const r = await fetch(new URL(`/media/${licence.id}`, url), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images: [{ mime: "image/jpeg", base64: bytes.toString("base64") }], timestamp, signature }) });
+  const r = await fetch(at(`/media/${licence.id}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images: [{ mime: "image/jpeg", base64: bytes.toString("base64") }], timestamp, signature }) });
   if (!r.ok) throw new Error(`upload: ${r.status} ${await r.text()}`);
   rec.photo = { licenceId: licence.id, at: new Date().toISOString() }; save();
   console.log(`reference photo stored for licence #${licence.id}, consent signed by ${user}`);

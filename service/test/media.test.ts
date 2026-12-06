@@ -27,7 +27,7 @@ const licence = (o: Partial<LicenceView> = {}): LicenceView => ({
   pricePerRender: 20_000n, doNotListHash: DNL.hash, doNotListURI: DNL.uri, ...o,
 });
 const config: ServiceConfig = {
-  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", registry: "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a", dataDir: "",
+  chain: "celoSepolia", selfChain: "celo", port: 0, publicUrl: "http://test", basePath: "", videoEnabled: true, registry: "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a", dataDir: "",
   quotaPerHumanPerDay: 10, escrowQuoteTtlSeconds: 600, facilitatorUrl: "x", attributionCode: "celo_x", renderReal: false, realMaxImagesPerDay: 20, realMaxUsdMicrosPerDay: 1_000_000,
 };
 

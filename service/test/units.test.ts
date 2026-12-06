@@ -127,6 +127,13 @@ describe("config", async () => {
     expect(loadConfig({ ...base, SELF_CHAIN: "celoSepolia" }).selfChain).toBe("celoSepolia");
     expect(() => loadConfig({ ...base, SELF_CHAIN: "base" })).toThrow();
   });
+  it("BASE_PATH joins the public URL (Render's external URL when PUBLIC_URL is unset); VIDEO_ENABLED=0 turns video off", () => {
+    expect(loadConfig(base)).toMatchObject({ basePath: "", publicUrl: "http://localhost:8402", videoEnabled: true });
+    expect(loadConfig({ ...base, BASE_PATH: "/api", PORT: "8402", RENDER_EXTERNAL_URL: "https://faceprint.onrender.com" })).toMatchObject({ basePath: "/api", publicUrl: "https://faceprint.onrender.com/api" });
+    expect(loadConfig({ ...base, BASE_PATH: "/api/", PUBLIC_URL: "https://x.test/api/" }).publicUrl).toBe("https://x.test/api");
+    expect(loadConfig({ ...base, VIDEO_ENABLED: "0" }).videoEnabled).toBe(false);
+    expect(() => loadConfig({ ...base, BASE_PATH: "api" })).toThrow();
+  });
 });
 
 describe("licence data document: video terms", () => {

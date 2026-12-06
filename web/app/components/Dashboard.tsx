@@ -6,7 +6,7 @@
  */
 import { Suspense, useEffect, useState } from "react";
 import { useSwitchChain } from "wagmi";
-import { CHAIN, short } from "../lib/config";
+import { CHAIN, CHAIN_NAME, short } from "../lib/config";
 import { AnonBot, BrandTab } from "./BrandTab";
 import { CreatorTab } from "./CreatorTab";
 import { AppShell, ConnectButtons, useRole } from "./Shell";
@@ -28,7 +28,7 @@ function DashboardBody() {
         <section className="limepanel" data-testid="connect-card">
           <h2>Connect your wallet</h2>
           <p className="lead" style={{ fontSize: 15, color: "var(--ink)" }}>
-            Testnet only (Celo Sepolia). Your wallet signs every licence, consent and session grant; Faceprint never holds your keys. One account can be
+            {CHAIN_NAME === "celo" ? "Celo mainnet: licences, payments and receipts are real (USDT)." : "Testnet only (Celo Sepolia)."} Your wallet signs every licence, consent and session grant; Faceprint never holds your keys. One account can be
             a creator (license your face) and a brand (run an agent that buys renders).
           </p>
           {miniPay ? <p>Connecting MiniPay…</p> : <ConnectButtons kind="k-ink" shape="btn" />}

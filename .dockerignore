@@ -15,3 +15,10 @@ contracts/lib
 web/.next
 **/coverage
 *.svg
+web/.next-*/
+web/test-results
+web/playwright-report
+.claude/
+docs/
+**/*.log
+**/.DS_Store

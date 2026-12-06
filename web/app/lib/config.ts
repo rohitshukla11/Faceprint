@@ -7,6 +7,10 @@ export const CHAIN = CHAINS[CHAIN_NAME];
 export const NET = NETWORKS[CHAIN_NAME];
 export const REGISTRY = process.env.NEXT_PUBLIC_REGISTRY as Address;
 export const SERVICE_URL = process.env.NEXT_PUBLIC_SERVICE_URL ?? "http://localhost:8402";
+/** The service URL other agents use (absolute even when SERVICE_URL is the same-origin "/api"). */
+export const serviceEndpoint = (path: string) =>
+  SERVICE_URL.startsWith("/") && typeof window !== "undefined" ? `${window.location.origin}${SERVICE_URL}${path}` : `${SERVICE_URL}${path}`;
+export const VIDEO_ENABLED = process.env.NEXT_PUBLIC_VIDEO_ENABLED !== "0";
 export const ATTRIBUTION_CODE = process.env.NEXT_PUBLIC_ATTRIBUTION_CODE ?? "";
 export const WC_PROJECT_ID = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? "";
 /** env handed to tagged.ts / altana.ts in the browser (there is no process.env there) */

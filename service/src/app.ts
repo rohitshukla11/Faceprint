@@ -135,7 +135,8 @@ export function createApp(deps: Deps) {
   const now = deps.now ?? (() => Date.now());
   const net = NETWORKS[config.chain];
   const network = `eip155:${net.chainId}` as const;
-  const app = new Hono();
+  // BASE_PATH (e.g. /api behind the website's proxy): routes live under it and the Self signature covers it
+  const app = (config.basePath ? new Hono().basePath(config.basePath) : new Hono()) as Hono;
   app.onError((e, c) => {
     const first = (e.message ?? String(e)).split("\n")[0] ?? "";
     console.error(`error ${c.req.method} ${c.req.path}: ${first}`);
@@ -228,7 +229,7 @@ export function createApp(deps: Deps) {
     let amount = licence.pricePerRender;
     let preview: PendingPreview | undefined;
     if (media === "video") {
-      if (!deps.video) return refuse(c, 403, { error: "out_of_terms", reason: "video_unavailable" }, ctx);
+      if (!deps.video || config.videoEnabled === false) return refuse(c, 403, { error: "out_of_terms", reason: "video_unavailable" }, ctx);
       const terms = videoTermsOf(doc);
       if (!terms.allowed) return refuse(c, 403, { error: "out_of_terms", reason: "video_not_allowed" }, ctx);
       if (parsed.previewId) {

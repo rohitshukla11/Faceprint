@@ -45,6 +45,14 @@ const pub = publicClientFor(config.chain);
 const wallet = walletFromEnv("SERVICE_PRIVATE_KEY", config.chain);
 const chain = new ViemServiceChain(config.chain, pub as never, wallet as never, config.registry);
 const store = storeFromEnv(config.dataDir);
+// public receipt records (deployments/<net>-receipts.json): a fresh disk still shows the service's labels on Verify
+const seed = new URL(`deployments/${config.chain === "celo" ? "mainnet" : "sepolia"}-receipts.json`, root);
+if (existsSync(seed)) {
+  const rows = JSON.parse(readFileSync(seed, "utf8")) as Record<string, unknown>;
+  let added = 0;
+  for (const [k, v] of Object.entries(rows)) if (k.startsWith("receipt:") && (await store.setIfAbsent(k, v))) added++;
+  if (added) console.log(`seeded ${added} public receipt records`);
+}
 
 let renderer: Renderer = new MockRenderer();
 if (config.renderReal) {
@@ -117,7 +125,8 @@ const video = { generator, budget: new VideoBudget(store), store: videoStore, re
 console.log(`video: ${generator.name}, stored ${videoStore.kind}`);
 const webOrigins = (process.env.WEB_ORIGINS ?? "http://localhost:3000").split(",").map((x) => x.trim()).filter(Boolean);
 const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth, brand, webOrigins, video });
-serve({ fetch: app.fetch, port: config.port }, () =>
+// SERVICE_HOST=127.0.0.1 in the one-origin container: reachable only through the website's /api proxy
+serve({ fetch: app.fetch, port: config.port, ...(process.env.SERVICE_HOST ? { hostname: process.env.SERVICE_HOST } : {}) }, () =>
   console.log(
     `faceprint-service on :${config.port} (${config.chain}, registry ${config.registry}, service ${chain.serviceAddress}, ` +
       `Self on ${config.selfChain}, renderer ${renderer.name}, exact settle ${config.facilitatorApiKey ? "on" : "off: no X402_FACILITATOR_API_KEY"})`,
