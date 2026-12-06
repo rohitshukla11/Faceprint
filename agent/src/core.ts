@@ -21,7 +21,7 @@ import { altanaClient, altanaErrorOf, executeAsSession, type AltanaSession } fro
 
 export const ESCROW_SCHEME = "faceprint-escrow";
 
-export type StepName = "self" | "quote" | "pay" | "render" | "receipt";
+export type StepName = "self" | "quote" | "pay" | "render" | "video" | "receipt";
 export type Step = { step: StepName; state: "running" | "ok" | "fail"; detail: string; data?: Record<string, unknown> };
 
 export type RequestSigner = { address: string; signRequest(method: string, url: string, body?: string): Promise<Record<string, string>> };
@@ -36,6 +36,8 @@ export type CoreArgs = {
   licenceId: string | number;
   format: string;
   prompt: string;
+  /** "video": the licensed image becomes the first frame of a 4 s 9:16 clip (price × the licence's video multiplier) */
+  media?: "image" | "video";
   /** the agent's Self Agent ID request signer; omit for an anonymous bot */
   self?: RequestSigner;
   erc8004AgentId?: string | number;
@@ -55,7 +57,10 @@ export type CoreResult = {
 export async function runRender(a: CoreArgs): Promise<CoreResult> {
   const doFetch = a.fetch ?? ((u, i) => fetch(u, i));
   const emit = (s: Step) => a.onStep?.(s);
-  const body = JSON.stringify({ licenceId: Number(a.licenceId), format: a.format, prompt: a.prompt });
+  const media = a.media ?? "image";
+  let previewId: string | undefined;
+  const bodyOf = () => JSON.stringify({ licenceId: Number(a.licenceId), format: a.format, prompt: a.prompt, ...(media === "video" ? { media } : {}), ...(previewId ? { previewId } : {}) });
+  let body = bodyOf();
 
   const post = async (extra: Record<string, string> = {}) => {
     const headers: Record<string, string> = { "content-type": "application/json", ...extra };
@@ -81,7 +86,16 @@ export async function runRender(a: CoreArgs): Promise<CoreResult> {
   }
   emit({ step: "self", state: "ok", detail: "Self Agent ID verified (adult human, OFAC check)" });
 
-  const required = decodePaymentRequiredHeader(first.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired;
+  const renderRunning = () => {
+    if (previewId) emit({ step: "video", state: "running", detail: "fetching the motion preview" });
+    else if (media === "video") {
+      emit({ step: "render", state: "running", detail: "rendering the licensed image (the video's first frame)" });
+      emit({ step: "video", state: "running", detail: "generating video…" });
+    } else emit({ step: "render", state: "running", detail: "rendering" });
+  };
+  return payFor(decodePaymentRequiredHeader(first.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired);
+
+  async function payFor(required: PaymentRequired): Promise<CoreResult> {
   if (a.pay.kind === "none") {
     emit({ step: "quote", state: "ok", detail: `402: ${required.accepts.map((x) => x.scheme).join(", ")}` });
     return { status: 402, body: required, step: "request", paymentRequiredIssued: true };
@@ -102,7 +116,7 @@ export async function runRender(a: CoreArgs): Promise<CoreResult> {
     if (a.pay.attributionCode) client.registerExtension(new BuilderCodeClientExtension(a.pay.attributionCode));
     const payload = await client.createPaymentPayload({ ...required, accepts: [exact] });
     emit({ step: "pay", state: "ok", detail: "authorization signed; the facilitator settles on retry" });
-    emit({ step: "render", state: "running", detail: "rendering" });
+    renderRunning();
     return finish(await post({ "PAYMENT-SIGNATURE": encodePaymentSignatureHeader(payload) }));
   }
 
@@ -137,17 +151,30 @@ export async function runRender(a: CoreArgs): Promise<CoreResult> {
     return { status: 0, step: "pay", body: { error: "pay_blocked", code: err?.code, statement } };
   }
   emit({ step: "pay", state: "ok", detail: `paid ${amount} atomic into escrow`, data: { payTx } });
-  emit({ step: "render", state: "running", detail: "rendering" });
+  renderRunning();
   const header = encodePaymentSignatureHeader({ x402Version: 2, accepted: escrow, payload: { jobId, txHash: payTx } } as PaymentPayload);
   return finish(await post({ "PAYMENT-SIGNATURE": header }), payTx);
+  }
 
   async function finish(res: Response, tx?: Hex): Promise<CoreResult> {
     const out = await read(res);
+    // the video model refused: nothing was settled; pay the image price once more for a motion preview
+    if (res.status === 402 && out.fallback?.previewId && !previewId) {
+      emit({ step: "render", state: "ok", detail: "licensed image rendered (first frame)" });
+      emit({ step: "video", state: "fail", detail: `the video model refused: ${String(out.fallback.reason ?? "").slice(0, 160)}. Not charged; a motion preview (not AI video) is offered at the image price`, data: out.fallback });
+      previewId = String(out.fallback.previewId);
+      body = bodyOf();
+      return payFor(decodePaymentRequiredHeader(res.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired);
+    }
     if (res.ok) {
-      emit({ step: "render", state: "ok", detail: `${out.receipt?.renderer ?? "rendered"}${out.receipt?.renderCostUsd ? `, $${out.receipt.renderCostUsd}` : ""}` });
+      if (!previewId) emit({ step: "render", state: "ok", detail: `${out.receipt?.renderer ?? "rendered"}${out.receipt?.renderCostUsd ? `, $${out.receipt.renderCostUsd}` : ""}` });
+      if (out.video) emit({ step: "video", state: "ok", detail: `${out.receipt?.media === "motion-preview" ? "motion preview, not AI video" : `${out.receipt?.videoModel ?? "video"}${out.receipt?.videoCostUsd ? `, $${out.receipt.videoCostUsd}` : ""}`}`, data: { video: out.video } });
       emit({ step: "receipt", state: "ok", detail: `${out.receipt?.label ?? ""} · settle ${out.receipt?.txHash ?? ""}`, data: { receipt: out.receipt } });
     } else {
-      emit({ step: "render", state: "fail", detail: `${res.status} ${out.error ?? ""} ${out.reason ?? ""}`.trim(), data: out });
+      const failed = media === "video" && (out.error === "video_failed" || out.error === "video_capacity") ? "video" : "render";
+      if (failed === "video") emit({ step: "render", state: "ok", detail: "licensed image rendered (first frame)" });
+      const refund = out.refund?.how ? ` · ${out.charged === false ? "not charged: " : ""}${out.refund.how}` : "";
+      emit({ step: failed, state: "fail", detail: `${res.status} ${out.error ?? ""} ${out.reason ?? ""}`.trim() + refund, data: out });
     }
     return { status: res.status, body: out, step: "retry", payTx: tx };
   }

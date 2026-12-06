@@ -69,7 +69,7 @@ beforeEach(() => {
 
 describe("managed agents", () => {
   it("creates an agent whose private keys never leave the service and are sealed at rest", async () => {
-    const r = await (await call("/brand/agents", { method: "POST", body: JSON.stringify({ name: "cafe" }) })).json();
+    const r = await (await call("/brand/agents", { method: "POST", body: JSON.stringify({ name: "running club" }) })).json();
     expect(r.agent.sessionPublicKey).toMatch(/^0x04[0-9a-f]{128}$/);
     expect(r.agent.sealed).toBeUndefined();
     const stored = (await agents.get(r.agent.id))!;
@@ -144,7 +144,7 @@ describe("Altana session", () => {
 
   it("a render without a session is not attempted", async () => {
     const { agent } = await (await call("/brand/agents", { method: "POST", body: "{}" })).json();
-    const text = await (await call(`/brand/agents/${agent.id}/render`, { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe" }) })).text();
+    const text = await (await call(`/brand/agents/${agent.id}/render`, { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "running club ad" }) })).text();
     expect(text).toContain("event: done");
     expect(text).toContain("grant this agent an Altana session first");
   });
@@ -165,7 +165,7 @@ describe("receipts, verify, anon", () => {
   });
 
   it("anonymous bot is refused before any 402 is issued", async () => {
-    const r = await (await app().request("/anon/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "cafe" }) })).json();
+    const r = await (await app().request("/anon/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "running club ad" }) })).json();
     expect(r.status).toBe(403);
     expect(r.paymentRequiredIssued).toBe(false);
     expect(r.body.error).toBe("unverified_agent");

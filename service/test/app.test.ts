@@ -5,23 +5,27 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { encodeDoNotList, FORMAT, NETWORKS } from "@faceprint/chain";
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { PaymentPayload, PaymentRequired, PaymentRequirements } from "@x402/core/types";
-import type { Address, Hash, Hex } from "viem";
+import { keccak256, type Address, type Hash, type Hex } from "viem";
 import { createApp, ESCROW_SCHEME, type Facilitator } from "../src/app.js";
 import type { JobPaidEvent, LicenceView, ServiceChain } from "../src/chain.js";
 import type { ServiceConfig } from "../src/config.js";
 import { MockRenderer, RenderCapError, type Renderer } from "../src/renderer.js";
 import type { AgentCheck, AgentVerifier } from "../src/self.js";
 import { FileStore } from "../src/store.js";
+import { OMNI_PRICING, OmniVideo, VideoBudget } from "../src/video.js";
+import { LocalVideoStore } from "../src/videoStore.js";
+import { RefundQueue } from "../src/refunds.js";
 
 const NET = NETWORKS.celoSepolia;
 const REGISTRY = "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a" as Address;
 const SERVICE = "0x574BEd4ccc098E6dD2F66512CabEd80A5095020f" as Address;
-const HUMAN = "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2" as Address; // owns the cafe agent
+const HUMAN = "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2" as Address; // owns the brand agent
 const CREATOR = "0x1111111111111111111111111111111111111111" as Address;
 const ALTANA = "0xe17446C4bF00c53E961B1Cfbd3115f263282eecC" as Address;
 const SELF_KEY = "0x7501701CC1F5C798d24660e38270CD11762395ef" as Address;
 const TX = ("0x" + "ab".repeat(32)) as Hash;
 const SETTLE_TX = ("0x" + "cd".repeat(32)) as Hash;
+const REFUND_TX = ("0x" + "ef".repeat(32)) as Hash;
 const DNL = encodeDoNotList({ categories: ["alcohol", "politics"], keywords: ["energy drink"] });
 
 class FakeChain implements ServiceChain {
@@ -48,6 +52,8 @@ class FakeChain implements ServiceChain {
   async jobState() { return this.state; }
   async settle(...a: unknown[]) { this.settled.push(a); return SETTLE_TX; }
   async settleDirect(...a: unknown[]) { this.direct.push(a); return SETTLE_TX; }
+  refunded: Hex[] = [];
+  async refund(jobId: Hex) { this.refunded.push(jobId); return REFUND_TX; }
 }
 
 class FakeVerifier implements AgentVerifier {
@@ -59,8 +65,9 @@ class FakeFacilitator implements Facilitator {
   valid = true;
   payer: Address = ALTANA;
   settleOk = true;
+  settled = 0;
   async verify() { return { isValid: this.valid, payer: this.payer, invalidReason: this.valid ? undefined : "invalid_signature" }; }
-  async settle() { return { success: this.settleOk, transaction: TX, network: `eip155:${NET.chainId}` as const, errorReason: this.settleOk ? undefined : "boom" }; }
+  async settle() { this.settled++; return { success: this.settleOk, transaction: TX, network: `eip155:${NET.chainId}` as const, errorReason: this.settleOk ? undefined : "boom" }; }
 }
 
 let chain: FakeChain, verifier: FakeVerifier, facilitator: FakeFacilitator, store: FileStore, dir: string, renderer: Renderer;
@@ -69,7 +76,7 @@ const config: ServiceConfig = {
   facilitatorUrl: "http://facilitator", attributionCode: "celo_ec48d82b2245", renderReal: false, realMaxImagesPerDay: 20, realMaxUsdMicrosPerDay: 1_000_000,
 };
 const app = () => createApp({ config, chain, verifier, renderer, store, facilitator });
-const body = (o: Record<string, unknown> = {}) => JSON.stringify({ licenceId: 1, format: "9:16", prompt: "Sunny cafe, person smiling with a flat white", ...o });
+const body = (o: Record<string, unknown> = {}) => JSON.stringify({ licenceId: 1, format: "9:16", prompt: "9:16 ad: the creator running along a riverside path at sunrise, tagline Run your city", ...o });
 const post = (b = body(), headers: Record<string, string> = { "x-faceprint-agent-id": "1231" }) =>
   app().request("/render", { method: "POST", body: b, headers: { "content-type": "application/json", ...headers } });
 const refusals = () => readFileSync(join(dir, "refusals.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
@@ -308,5 +315,171 @@ describe("exact (x402 facilitator)", () => {
     const h = encodePaymentSignatureHeader({ x402Version: 2, accepted, payload: {} } as PaymentPayload);
     const res = await post(body(), { "x-faceprint-agent-id": "1231", "payment-signature": h });
     expect(res.status).toBe(402);
+  });
+});
+
+// ------------------------------------------------------------------ video (Gemini Omni Flash, mocked)
+describe("video renders (Omni mocked)", () => {
+  const VDNL = encodeDoNotList({ categories: ["alcohol", "claims", "politics"], keywords: [], video: { allowed: true, multiplier: 3 } });
+  // a minimal MP4 header ("ftyp" box) followed by payload bytes
+  const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, ...Array.from({ length: 64 }, (_, i) => i)]);
+  const RUN = "9:16 ad: the creator running along a riverside path at sunrise, motion, bright morning light, tagline 'Run your city'";
+  let omniCalls: { url: string; body: any }[];
+  let omniReply: (signal: AbortSignal) => Promise<Response>;
+  let vstore: LocalVideoStore, refunds: RefundQueue, budget: VideoBudget, now: number;
+
+  const omniFetch = (async (url: string, init?: RequestInit) => {
+    omniCalls.push({ url, body: JSON.parse(String(init?.body)) });
+    return omniReply(init!.signal!);
+  }) as typeof fetch;
+  const okReply = () => Promise.resolve(new Response(JSON.stringify({
+    id: "int-1", status: "completed",
+    steps: [{ type: "user_input" }, { type: "model_output", content: [{ type: "video", mime_type: "video/mp4", data: Buffer.from(MP4).toString("base64") }] }],
+    usage: { total_output_tokens: 23168 },
+  }), { status: 200 }));
+
+  const vapp = (timeoutMs = 2000) => createApp({
+    config, chain, verifier, renderer, store, facilitator,
+    video: { generator: new OmniVideo("test-key", "gemini-omni-1.2-flash", OMNI_PRICING, omniFetch, timeoutMs), budget, store: vstore, refunds },
+  });
+  const vbody = (o: Record<string, unknown> = {}) => JSON.stringify({ licenceId: 1, format: "9:16", prompt: RUN, media: "video", ...o });
+  const vpost = (b = vbody(), headers: Record<string, string> = {}, timeoutMs?: number) =>
+    vapp(timeoutMs).request("/render", { method: "POST", body: b, headers: { "content-type": "application/json", "x-faceprint-agent-id": "1231", ...headers } });
+  const offers = async (res: Response) => (decodePaymentRequiredHeader(res.headers.get("PAYMENT-REQUIRED")!) as PaymentRequired).accepts;
+
+  beforeEach(() => {
+    chain.licence = { ...chain.licence, doNotListHash: VDNL.hash, doNotListURI: VDNL.uri };
+    omniCalls = [];
+    omniReply = okReply;
+    now = Date.now();
+    vstore = new LocalVideoStore(join(dir, "videos"), "secret", store, "http://test");
+    refunds = new RefundQueue(store, chain, () => now);
+    budget = new VideoBudget(store);
+  });
+
+  it("quotes a video at price × the licence's multiplier, in both schemes", async () => {
+    const res = await vpost();
+    expect(res.status).toBe(402);
+    const [exact, escrow] = await offers(res);
+    expect(exact!.amount).toBe("60000");
+    expect(escrow!.amount).toBe("60000");
+    expect(escrow!.extra).toMatchObject({ media: "video", format: FORMAT["9:16"] });
+  });
+
+  it("403 video_not_allowed when the licence document has no video consent", async () => {
+    chain.licence = { ...chain.licence, doNotListHash: DNL.hash, doNotListURI: DNL.uri };
+    const res = await vpost();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "out_of_terms", reason: "video_not_allowed" });
+  });
+
+  it("400 for a video that is not 9:16", async () => {
+    expect((await vpost(vbody({ format: "1:1" }))).status).toBe(400);
+  });
+
+  it("success: image first, then the GENERATED image (never a reference photo) is Omni's first frame; MP4 hashed, stored, settled", async () => {
+    const accepted = (await offers(await vpost()))[1]!;
+    chain.paid = { amount: 60_000n };
+    const res = await vpost(vbody(), { "payment-signature": escrowHeader(accepted) });
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(omniCalls).toHaveLength(1);
+    const sent = omniCalls[0]!.body;
+    expect(sent.model).toBe("gemini-omni-1.2-flash");
+    expect(sent.response_format).toMatchObject({ type: "video", duration: "4s", resolution: "720p", aspect_ratio: "9:16" });
+    expect(sent.background).toBeUndefined(); // one synchronous call, no polling
+    expect(sent.input[0].data).toBe(j.image.base64); // the rendered ad image
+    expect(sent.input[1].text).toContain("exact first frame");
+    expect(j.receipt).toMatchObject({
+      media: "video", contentLabel: "AI-generated · licensed likeness", mime: "video/mp4", videoModel: "gemini-omni-1.2-flash",
+      renderHash: keccak256(MP4), firstFrameHash: keccak256(Buffer.from(j.image.base64, "base64")), amount: "60000", videoCostUsd: "0.2780",
+    });
+    expect(chain.settled).toHaveLength(1);
+    // the stored clip is byte-identical (Omni's C2PA / SynthID metadata untouched) and served by a private link
+    const v = await vapp().request(new URL(j.video.url).pathname);
+    expect(v.headers.get("cache-control")).toBe("no-store");
+    expect(new Uint8Array(await v.arrayBuffer())).toEqual(MP4);
+    expect(await budget.spentToday()).toMatchObject({ videos: 1, videoUsdMicros: 278_016 });
+  });
+
+  it("refusal: nothing settled, escrow job refunded, a motion preview offered at the image price; paying it delivers a labelled MP4", async () => {
+    omniReply = () => Promise.resolve(new Response(JSON.stringify({ error: { status: "INVALID_ARGUMENT", message: "Blocked by safety filters: photorealistic real person" } }), { status: 400 }));
+    const accepted = (await offers(await vpost()))[1]!;
+    chain.paid = { amount: 60_000n };
+    const res = await vpost(vbody(), { "payment-signature": escrowHeader(accepted) });
+    expect(res.status).toBe(402);
+    const j = await res.json();
+    expect(j.fallback).toMatchObject({ kind: "motion-preview", label: "Motion preview, not AI video", video: { charged: false } });
+    expect(chain.settled).toHaveLength(0);
+    expect((await refunds.pending()).map((r) => r.jobId)).toEqual([accepted.extra.jobId]);
+    const [exact2, escrow2] = await offers(res);
+    expect(exact2!.amount).toBe("20000");
+    expect(escrow2!.amount).toBe("20000");
+    expect(escrow2!.extra.previewId).toBe(j.fallback.previewId);
+
+    chain.paid = { amount: 20_000n };
+    const res2 = await vpost(vbody({ previewId: j.fallback.previewId }), { "payment-signature": escrowHeader(escrow2!) });
+    expect(res2.status).toBe(200);
+    const k = await res2.json();
+    expect(omniCalls).toHaveLength(1); // the preview is not another model call
+    expect(k.receipt).toMatchObject({ media: "motion-preview", contentLabel: "Motion preview, not AI video", amount: "20000" });
+    const mp4 = new Uint8Array(await (await vapp().request(new URL(k.video.url).pathname)).arrayBuffer());
+    expect(k.receipt.renderHash).toBe(keccak256(mp4));
+    expect(chain.settled).toHaveLength(1);
+    // one preview per refusal
+    expect((await vpost(vbody({ previewId: j.fallback.previewId }))).status).toBe(404);
+  }, 30_000);
+
+  it("timeout: 502 video_failed, no settle, the escrow job is refunded by the service when the registry allows", async () => {
+    omniReply = (signal) => new Promise((_r, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    const accepted = (await offers(await vpost()))[1]!;
+    chain.paid = { amount: 60_000n };
+    const res = await vpost(vbody(), { "payment-signature": escrowHeader(accepted) }, 50);
+    expect(res.status).toBe(502);
+    const j = await res.json();
+    expect(j).toMatchObject({ error: "video_failed", charged: false, refund: { jobId: accepted.extra.jobId } });
+    expect(j.reason).toContain("did not answer");
+    expect(chain.settled).toHaveLength(0);
+    expect(await refunds.sweep()).toEqual([]); // not yet: REFUND_DELAY
+    now += 31 * 60 * 1000;
+    expect(await refunds.sweep()).toEqual([{ jobId: accepted.extra.jobId, tx: REFUND_TX }]);
+    expect(chain.refunded).toEqual([accepted.extra.jobId]);
+    expect(await refunds.pending()).toEqual([]);
+  });
+
+  it("exact scheme: an Omni failure never settles the authorization (nothing moves)", async () => {
+    omniReply = () => Promise.resolve(new Response("upstream error", { status: 500 }));
+    const res0 = await vpost();
+    const accepted = (await offers(res0))[0]!;
+    const h = encodePaymentSignatureHeader({ x402Version: 2, accepted, payload: { signature: "0x", authorization: {} } } as PaymentPayload);
+    const res = await vpost(vbody(), { "payment-signature": h });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: "video_failed", charged: false });
+    expect(facilitator.settled).toBe(0);
+    expect(chain.direct).toHaveLength(0);
+  });
+
+  it("caps: at 4 videos today, 429 video_capacity before any 402; total spend counts images too", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    await store.set(`video:count:${day}`, 4);
+    let res = await vpost();
+    expect(res.status).toBe(429);
+    expect((await res.json()).reason).toContain("4 per UTC day");
+    await store.set(`video:count:${day}`, 0);
+    await store.set(`real:usdMicros:${day}`, 1_900_000);
+    res = await vpost();
+    expect(res.status).toBe(429);
+    expect((await res.json()).reason).toContain("$2 per UTC day");
+    expect(omniCalls).toHaveLength(0);
+  });
+
+  it("revoke deletes the licence's videos and kills their links", async () => {
+    const h = keccak256(MP4);
+    await vstore.put(1n, h, MP4);
+    const url = await vstore.url(1n, h);
+    expect((await vapp().request(new URL(url).pathname)).status).toBe(200);
+    expect(await vstore.purge(1n)).toBe(1);
+    expect((await vapp().request(new URL(url).pathname)).status).toBe(404);
+    expect(await vstore.list(1n)).toEqual([]);
   });
 });

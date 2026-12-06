@@ -6,5 +6,6 @@ packages:
   - web
 allowBuilds:
   esbuild: false
+  ffmpeg-static: true
 minimumReleaseAgeExclude:
   - viem@2.58.10

@@ -16,8 +16,8 @@
  *   POST   /brand/agents/:id/erc8004 {agentId} link the ERC-8004 identity the owner registered
  *   POST   /brand/agents/:id/session {…}       record the session the owner granted (checked on-chain)
  *   DELETE /brand/agents/:id/session           forget it after the owner's revoke (checked on-chain)
- *   POST   /brand/agents/:id/render {licenceId, format, prompt}   SSE: self → quote → pay → render → receipt
- *   GET    /brand/receipts                     receipts paid by the account's wallets, labelled
+ *   POST   /brand/agents/:id/render {licenceId, format, prompt, media?}   SSE: self → quote → pay → render → (video) → receipt
+ *   GET    /brand/receipts                     receipts paid by the account's wallets, labelled (videos: a 5-minute private link)
  *   GET    /creator/:address/licences          licences, renders and earnings (public chain data)
  *   GET    /verify/:q                          receipt by tx hash or renderHash
  *   POST   /anon/render                        an agent with no Self ID tries: refused before any 402
@@ -37,6 +37,7 @@ import type { KeyBox } from "./keybox.js";
 import type { Ledger } from "./ledger.js";
 import type { MediaVault } from "./media.js";
 import type { Store } from "./store.js";
+import type { VideoStore } from "./videoStore.js";
 
 export const SELF_APP_URL = "https://agent-api.self.xyz";
 export const SELF_DISCLOSURES = { minimumAge: 18, ofac: true } as const;
@@ -116,6 +117,8 @@ export type BrandDeps = {
   /** public client of the payment chain (checks a session key is on the account) */
   pub: Pick<PublicClient, "readContract">;
   media?: MediaVault;
+  /** rendered videos (private short-lived links in the brand's receipts) */
+  videos?: VideoStore;
   /** sends a request to this service's own /render (in-process) */
   selfFetch: (url: string, init: RequestInit) => Promise<Response>;
   /** for tests: replaces the Self request signer and on-chain key checks */
@@ -241,7 +244,7 @@ export function mountBrand(d: BrandDeps) {
     const o = await owned(c);
     if ("error" in o) return c.json({ error: o.error }, 403);
     const { a } = o;
-    const b = (await c.req.json().catch(() => ({}))) as { licenceId?: string | number; format?: string; prompt?: string };
+    const b = (await c.req.json().catch(() => ({}))) as { licenceId?: string | number; format?: string; prompt?: string; media?: string };
     const missing = !a.session ? "grant this agent an Altana session first" : !a.erc8004AgentId ? "link the agent's ERC-8004 identity first" : undefined;
     return streamSSE(c, async (stream) => {
       const send = (event: string, data: unknown) => stream.writeSSE({ event, data: JSON.stringify(data) });
@@ -249,6 +252,7 @@ export function mountBrand(d: BrandDeps) {
       try {
         const r = await runRender({
           endpoint, licenceId: String(b.licenceId ?? ""), format: String(b.format ?? "9:16"), prompt: String(b.prompt ?? ""),
+          media: b.media === "video" ? "video" : "image",
           self: signerFor(a, agents.selfKey(a)), erc8004AgentId: a.erc8004AgentId,
           pay: { kind: "escrow", chain: config.chain, registry, session: sessionFromStored(a.session!, agents.sessionKey(a)) },
           fetch: d.selfFetch,
@@ -267,7 +271,14 @@ export function mountBrand(d: BrandDeps) {
     const list = await agents.list(who);
     const payers = [who, ...list.map((a) => a.selfAddress), ...list.flatMap((a) => (a.session ? [a.session.walletAddress] : []))];
     const rows = await ledger.receiptsByPayers([...new Set(payers.map((p) => p.toLowerCase()))].map((p) => getAddress(p)));
-    return c.json({ receipts: rows.map((r) => ({ ...r, label: r.selfPaid || eq(r.creator, who) ? "self-paid" : "paid by brand" })) });
+    const out = await Promise.all(rows.map(async (r) => {
+      const label = r.selfPaid || eq(r.creator, who) ? "self-paid" : "paid by brand";
+      const off = await d.store.get<{ media?: string; contentLabel?: string; videoModel?: string }>(`receipt:${r.renderHash.toLowerCase()}`);
+      if (!off?.media || off.media === "image" || !d.videos) return { ...r, label };
+      const listed = (await d.videos.list(BigInt(r.licenceId))).includes(r.renderHash.toLowerCase());
+      return { ...r, label, media: off.media, contentLabel: off.contentLabel, videoModel: off.videoModel, videoUrl: listed ? await d.videos.url(BigInt(r.licenceId), r.renderHash) : undefined };
+    }));
+    return c.json({ receipts: out });
   });
 
   app.get("/creator/:address/licences", async (c) => {
@@ -284,14 +295,20 @@ export function mountBrand(d: BrandDeps) {
     const found = await ledger.lookup(q);
     if (!found) return c.json({ found: false }, 404);
     const offchain = await d.store.get<Record<string, unknown>>(`receipt:${found.receipt.renderHash.toLowerCase()}`);
-    return c.json({ found: true, ...found, service: offchain ? { label: offchain.label, renderer: offchain.renderer, scheme: offchain.scheme, paymentTx: offchain.paymentTx, renderCostUsd: offchain.renderCostUsd } : undefined });
+    return c.json({
+      found: true, ...found,
+      service: offchain ? {
+        label: offchain.label, renderer: offchain.renderer, scheme: offchain.scheme, paymentTx: offchain.paymentTx, renderCostUsd: offchain.renderCostUsd,
+        media: offchain.media ?? "image", contentLabel: offchain.contentLabel, videoModel: offchain.videoModel, firstFrameHash: offchain.firstFrameHash, videoCostUsd: offchain.videoCostUsd,
+      } : undefined,
+    });
   });
 
   app.post("/anon/render", async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { licenceId?: string | number; format?: string; prompt?: string };
     const steps: Step[] = [];
     const r = await runRender({
-      endpoint, licenceId: String(b.licenceId ?? "1"), format: String(b.format ?? "9:16"), prompt: String(b.prompt ?? "a cafe ad"),
+      endpoint, licenceId: String(b.licenceId ?? "1"), format: String(b.format ?? "9:16"), prompt: String(b.prompt ?? "a running club ad"),
       pay: { kind: "none" }, fetch: d.selfFetch, onStep: (s) => steps.push(s),
     });
     return c.json({ status: r.status, paymentRequiredIssued: !!r.paymentRequiredIssued, body: r.body, steps });

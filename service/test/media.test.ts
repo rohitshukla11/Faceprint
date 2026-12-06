@@ -148,7 +148,7 @@ describe("previews and revoke", () => {
   it("a render refused as revoked also deletes the photos", async () => {
     await upload();
     status = 2;
-    const res = await app().request("/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ licenceId: 7, format: "9:16", prompt: "cafe" }) });
+    const res = await app().request("/render", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ licenceId: 7, format: "9:16", prompt: "running club ad" }) });
     expect(res.status).toBe(403);
     expect(await vault.list(7n)).toEqual([]);
   });

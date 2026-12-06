@@ -4,7 +4,9 @@
  * Needs ATTRIBUTION_CODE, SERVICE_PRIVATE_KEY, and FACEPRINT_REGISTRY (else read
  * from deployments/<network>.json). Optional: X402_FACILITATOR_API_KEY (exact
  * scheme settle), UPSTASH_REDIS_REST_URL/TOKEN (persistence on hosts without a
- * disk), RENDER_REAL=1 + GEMINI_API_KEY (billable; capped at 20 images and $1 a day).
+ * disk), RENDER_REAL=1 + GEMINI_API_KEY (billable; capped at 20 images and $1 a day),
+ * VIDEO_REAL=1 + GEMINI_API_KEY (Gemini Omni Flash video, VIDEO_MODEL; capped at 4 videos a day and $2 a day of
+ * total generation spend), VIDEO_STORE=r2 + R2_* (else videos go to DATA_DIR/videos).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -23,7 +25,10 @@ import { storeFromEnv } from "./store.js";
 import { AgentStore } from "./brand.js";
 import { KeyBox } from "./keybox.js";
 import { ChainLedger } from "./ledger.js";
-import { seedCafeAgent } from "./seed.js";
+import { seedBrandAgent } from "./seed.js";
+import { DEFAULT_VIDEO_MODEL, MockVideo, OMNI_PRICING, OmniVideo, VideoBudget, type VideoGenerator } from "./video.js";
+import { videoStoreFromEnv } from "./videoStore.js";
+import { RefundQueue } from "./refunds.js";
 
 const root = new URL("../../", import.meta.url);
 for (const f of [".env", `.env.${process.env.FACEPRINT_CHAIN ?? "celoSepolia"}.keys`]) {
@@ -86,11 +91,30 @@ if (auth && process.env.MEDIA_ENCRYPTION_KEY) {
   const fromBlock = existsSync(dep) ? BigInt(JSON.parse(readFileSync(dep, "utf8")).registry?.block ?? 0) : 0n;
   const ledger = new ChainLedger(config.chain, pub as never, config.registry, fromBlock, selfPub as never, config.selfChain);
   brand = { agents, ledger, pub: pub as never };
-  if (process.env.SEED_CAFE_AGENT !== "0") await seedCafeAgent({ root, chain: config.chain, selfChain: config.selfChain, store, agents }).catch((e) => console.log(`cafe agent not seeded: ${(e as Error).message}`));
+  if (process.env.SEED_BRAND_AGENT !== "0") await seedBrandAgent({ root, chain: config.chain, selfChain: config.selfChain, store, agents }).catch((e: Error) => console.log(`brand agent not seeded: ${e.message}`));
   console.log("managed brand agents on (keys sealed at rest)");
 }
+// video: Gemini Omni Flash only with VIDEO_REAL=1 (billable, capped); otherwise a local ffmpeg stand-in
+let generator: VideoGenerator = new MockVideo();
+if (process.env.VIDEO_REAL === "1") {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("VIDEO_REAL=1 needs GEMINI_API_KEY");
+  generator = new OmniVideo(key, process.env.VIDEO_MODEL || DEFAULT_VIDEO_MODEL, {
+    usdPerMOutput: Number(process.env.VIDEO_USD_PER_M_OUTPUT ?? OMNI_PRICING.usdPerMOutput),
+    tokensPerSecond: OMNI_PRICING.tokensPerSecond,
+  });
+  console.log(`REAL VIDEO ON: ${(generator as OmniVideo).model}, max 4 videos and $2 total generation per UTC day`);
+}
+const videoStore = videoStoreFromEnv(process.env, store, { dataDir: config.dataDir, secret: process.env.MEDIA_ENCRYPTION_KEY ?? process.env.SERVICE_PRIVATE_KEY!, publicUrl: config.publicUrl });
+media?.onPurge((id) => videoStore.purge(id));
+const refunds = new RefundQueue(store, chain);
+setInterval(() => {
+  refunds.sweep().then((r) => r.forEach((x) => console.log(`refund ${x.jobId}: ${x.tx ?? x.dropped ?? x.error}`))).catch((e: Error) => console.log(`refund sweep: ${e.message}`));
+}, 60_000).unref();
+const video = { generator, budget: new VideoBudget(store), store: videoStore, refunds };
+console.log(`video: ${generator.name}, stored ${videoStore.kind}`);
 const webOrigins = (process.env.WEB_ORIGINS ?? "http://localhost:3000").split(",").map((x) => x.trim()).filter(Boolean);
-const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth, brand, webOrigins });
+const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth, brand, webOrigins, video });
 serve({ fetch: app.fetch, port: config.port }, () =>
   console.log(
     `faceprint-service on :${config.port} (${config.chain}, registry ${config.registry}, service ${chain.serviceAddress}, ` +

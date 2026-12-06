@@ -37,6 +37,10 @@ export class MediaVault {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
 
+  private readonly purgeHooks: ((licenceId: bigint) => Promise<unknown>)[] = [];
+  /** Also delete these with a licence's reference photos (rendered videos). */
+  onPurge(fn: (licenceId: bigint) => Promise<unknown>) { this.purgeHooks.push(fn); }
+
   private licenceDir(licenceId: bigint) {
     return join(this.dir, licenceId.toString());
   }
@@ -99,6 +103,7 @@ export class MediaVault {
     await this.store.incrBy(`media:epoch:${licenceId}`, 1);
     await this.store.set("media:licences", (await this.licences()).filter((l) => l !== licenceId.toString()));
     if (items.length) await this.store.log("purges", { licenceId: licenceId.toString(), reason, deleted: items.map((i) => i.sha256), at: new Date().toISOString() });
+    for (const h of this.purgeHooks) await h(licenceId);
     const totalDeleted = await this.store.incrBy(`media:purged:${licenceId}`, items.length);
     return { deleted: items.length, totalDeleted };
   }

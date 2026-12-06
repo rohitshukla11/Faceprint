@@ -42,6 +42,8 @@ export interface ServiceChain {
   jobState(jobId: Hex): Promise<(typeof JOB_STATE)[number]>;
   settle(jobId: Hex, renderHash: Hex, promptHash: Hex): Promise<Hash>;
   settleDirect(licenceId: bigint, payer: Address, amount: bigint, renderHash: Hex, promptHash: Hex, format: number): Promise<Hash>;
+  /** return an unsettled escrow job to its payer (allowed REFUND_DELAY after pay, or at once if consent ended) */
+  refund(jobId: Hex): Promise<Hash>;
 }
 
 export class ViemServiceChain implements ServiceChain {
@@ -103,6 +105,9 @@ export class ViemServiceChain implements ServiceChain {
     return this.confirm(await writeTagged(this.wallet as never, {
       address: this.registry, abi: faceprintRegistryAbi, functionName: "settleDirect", args: [licenceId, payer, amount, renderHash, promptHash, format],
     }));
+  }
+  async refund(jobId: Hex) {
+    return this.confirm(await writeTagged(this.wallet as never, { address: this.registry, abi: faceprintRegistryAbi, functionName: "refund", args: [jobId] }));
   }
   /** One-time: let the registry pull the service's token for settleDirect. */
   async ensureAllowance(token: Address, min: bigint) {

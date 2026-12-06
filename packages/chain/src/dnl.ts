@@ -1,8 +1,15 @@
 /**
- * Do-not list: what a creator's face must never be used for. Stored off-chain
- * as a small JSON document; the licence holds its URI and keccak256 hash, so a
- * service can prove it read the list the creator signed up to. A service that
- * cannot read the list, or whose copy does not match the hash, must refuse.
+ * The licence data document: what a creator's face must never be used for (the
+ * do-not list) and, optionally, the video terms. Stored off-chain as a small
+ * JSON document; the licence holds its URI and keccak256 hash, so a service can
+ * prove it read the terms the creator signed up to. A service that cannot read
+ * the document, or whose copy does not match the hash, must refuse.
+ *
+ * Video is not a format bit on-chain (the registry knows only aspect ratios): a
+ * video is a 9:16 render paid at pricePerRender × video.multiplier, which the
+ * registry accepts because it only checks amount >= pricePerRender. Whether
+ * video is allowed at all, and the multiplier, live here, under the same hash.
+ * A document without `video` forbids video (no consent was given for it).
  */
 import { keccak256, toBytes, toHex, type Hex } from "viem";
 import { base64ToBytes, utf8ToBase64 } from "./b64.js";
@@ -15,6 +22,7 @@ export const DNL_CATEGORIES = {
   tobacco: ["tobacco", "cigarette", "cigarettes", "cigar", "vape", "vaping", "nicotine", "smoking"],
   weapons: ["weapon", "weapons", "gun", "guns", "rifle", "pistol", "firearm", "ammunition"],
   adult: ["nude", "nudity", "explicit", "sexual", "porn", "lingerie"],
+  claims: ["cure", "cures", "heal", "heals", "treat", "treats", "treatment", "medical", "clinically", "clinically proven", "doctor recommended", "prescription", "diagnose", "guaranteed results", "proven to", "faster", "fastest", "personal best", "performance boost", "boosts performance", "lose weight", "weight loss", "burns fat"],
 } as const;
 export type DnlCategory = keyof typeof DNL_CATEGORIES;
 
@@ -23,15 +31,34 @@ export interface DoNotList {
   categories: DnlCategory[];
   /** extra words or phrases, matched whole-word and case-insensitive */
   keywords: string[];
+  /** video terms; absent = video forbidden */
+  video?: VideoTerms;
 }
 
-/** Canonical bytes: fixed key order, sorted, lower-cased. */
+export interface VideoTerms {
+  allowed: boolean;
+  /** video price = pricePerRender × multiplier (1 to 10, two decimals) */
+  multiplier: number;
+}
+
+export const DEFAULT_VIDEO_MULTIPLIER = 3;
+
+function checkVideo(v: VideoTerms) {
+  if (typeof v.allowed !== "boolean" || typeof v.multiplier !== "number" || !(v.multiplier >= 1 && v.multiplier <= 10) || Math.round(v.multiplier * 100) !== v.multiplier * 100)
+    throw new Error("video terms: allowed must be a boolean and multiplier 1 to 10 with at most two decimals");
+}
+
+/** Canonical bytes: fixed key order, sorted, lower-cased. Without `video` the bytes are exactly the v1 do-not list. */
 export function encodeDoNotList(list: Omit<DoNotList, "v">): { json: string; uri: string; hash: Hex } {
   const doc: DoNotList = {
     v: 1,
     categories: [...new Set(list.categories)].sort(),
     keywords: [...new Set(list.keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))].sort(),
   };
+  if (list.video) {
+    checkVideo(list.video);
+    doc.video = { allowed: list.video.allowed, multiplier: list.video.multiplier };
+  }
   const json = JSON.stringify(doc);
   return { json, uri: `data:application/json;base64,${utf8ToBase64(json)}`, hash: keccak256(toBytes(json)) };
 }
@@ -40,8 +67,15 @@ export function parseDoNotList(json: string): DoNotList {
   const d = JSON.parse(json) as DoNotList;
   if (d.v !== 1 || !Array.isArray(d.categories) || !Array.isArray(d.keywords)) throw new Error("not a v1 do-not list");
   for (const c of d.categories) if (!(c in DNL_CATEGORIES)) throw new Error(`unknown do-not-list category: ${c}`);
+  if (d.video !== undefined) checkVideo(d.video);
   return d;
 }
+
+/** The video terms a document grants: forbidden unless it says otherwise. */
+export const videoTermsOf = (d: Pick<DoNotList, "video">): VideoTerms => d.video ?? { allowed: false, multiplier: DEFAULT_VIDEO_MULTIPLIER };
+
+/** Video price in atomic units: price × multiplier, exact (multiplier in hundredths). */
+export const videoPrice = (pricePerRender: bigint, multiplier: number): bigint => (pricePerRender * BigInt(Math.round(multiplier * 100))) / 100n;
 
 /** Bytes of a do-not-list URI. data: URIs inline; http(s) is fetched (ipfs:// via a gateway). */
 export async function readDoNotListUri(uri: string, fetchImpl: typeof fetch = fetch): Promise<Uint8Array> {

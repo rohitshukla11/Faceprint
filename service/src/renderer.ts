@@ -114,7 +114,9 @@ export class GeminiRenderer implements Renderer {
     const ttl = SECONDS_TO_END_OF_DAY();
     const n = await this.store.incrBy(`real:images:${day}`, 1, ttl);
     const usd = await this.store.incrBy(`real:usdMicros:${day}`, RESERVE_MICROS, ttl);
-    if (n > this.caps.maxImagesPerDay || usd > this.caps.maxUsdMicrosPerDay) {
+    // images and videos share one total generation cap ($2 per UTC day, video.ts)
+    const videoUsd = (await this.store.get<number>(`video:usdMicros:${day}`)) ?? 0;
+    if (n > this.caps.maxImagesPerDay || usd > this.caps.maxUsdMicrosPerDay || usd + videoUsd > 2_000_000) {
       await this.store.incrBy(`real:images:${day}`, -1);
       await this.store.incrBy(`real:usdMicros:${day}`, -RESERVE_MICROS);
       throw new RenderCapError(`daily real-render cap reached (${this.caps.maxImagesPerDay} images / $${this.caps.maxUsdMicrosPerDay / 1e6})`);

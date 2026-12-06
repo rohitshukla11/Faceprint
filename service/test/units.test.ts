@@ -2,7 +2,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encodeDoNotList, loadDoNotList, promptViolations } from "@faceprint/chain";
+import { presignS3 } from "../src/videoStore.js";
+import { isMp4, motionPreview } from "../src/video.js";
+import { encodeDoNotList, loadDoNotList, parseDoNotList, promptViolations, videoPrice, videoTermsOf } from "@faceprint/chain";
 import { payerLabel } from "../src/label.js";
 import { GeminiRenderer, MockRenderer, RenderCapError } from "../src/renderer.js";
 import { checkResult } from "../src/self.js";
@@ -109,7 +111,7 @@ describe("renderers", () => {
     const fetchMock = geminiOk();
     vi.stubGlobal("fetch", fetchMock);
     const r = new GeminiRenderer("k", new FileStore(mkdtempSync(join(tmpdir(), "fp-"))), { maxImagesPerDay: 20, maxUsdMicrosPerDay: 1_000_000 }, undefined, undefined, quiet);
-    await r.render({ licenceId: 1n, format: "9:16", prompt: "cafe ad", references: [{ bytes: new Uint8Array([1, 2, 3]), mime: "image/png" }] });
+    await r.render({ licenceId: 1n, format: "9:16", prompt: "running club ad", references: [{ bytes: new Uint8Array([1, 2, 3]), mime: "image/png" }] });
     const sent = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body));
     expect(sent.contents[0].parts[0].inlineData).toEqual({ mimeType: "image/png", data: "AQID" });
     expect(sent.contents[0].parts[1].text).toMatch(/synthetic, AI-generated adult/);
@@ -125,4 +127,44 @@ describe("config", async () => {
     expect(loadConfig({ ...base, SELF_CHAIN: "celoSepolia" }).selfChain).toBe("celoSepolia");
     expect(() => loadConfig({ ...base, SELF_CHAIN: "base" })).toThrow();
   });
+});
+
+describe("licence data document: video terms", () => {
+  it("a document without video keeps the exact v1 bytes (existing on-chain hashes still verify) and forbids video", () => {
+    const a = encodeDoNotList({ categories: ["politics"], keywords: [] });
+    expect(a.json).toBe('{"v":1,"categories":["politics"],"keywords":[]}');
+    expect(videoTermsOf(parseDoNotList(a.json))).toEqual({ allowed: false, multiplier: 3 });
+  });
+  it("video terms are part of the hashed document; price × multiplier is exact", () => {
+    const b = encodeDoNotList({ categories: ["alcohol", "claims", "politics"], keywords: [], video: { allowed: true, multiplier: 3 } });
+    expect(parseDoNotList(b.json).video).toEqual({ allowed: true, multiplier: 3 });
+    expect(b.hash).not.toBe(encodeDoNotList({ categories: ["alcohol", "claims", "politics"], keywords: [] }).hash);
+    expect(videoPrice(20_000n, 3)).toBe(60_000n);
+    expect(videoPrice(20_000n, 2.5)).toBe(50_000n);
+    expect(() => encodeDoNotList({ categories: [], keywords: [], video: { allowed: true, multiplier: 0.5 } })).toThrow();
+  });
+  it("the demo list refuses medical and performance claims", () => {
+    const d = parseDoNotList(encodeDoNotList({ categories: ["alcohol", "claims", "politics"], keywords: [] }).json);
+    expect(promptViolations("Runner at sunrise, clinically proven to make you faster", d).map((h) => h.category)).toContain("claims");
+    expect(promptViolations("9:16 ad: the creator running along a riverside path at sunrise, tagline 'Run your city'", d)).toEqual([]);
+  });
+});
+
+describe("R2 presigned URLs", () => {
+  it("SigV4 query presign, short-lived, never a public URL", () => {
+    const u = new URL(presignS3({ accountId: "acc", bucket: "faceprint-videos", accessKeyId: "AKID", secretAccessKey: "secret" }, "GET", "videos/1/ab.mp4", 300, new Date("2026-12-06T12:00:00Z")));
+    expect(u.host).toBe("acc.r2.cloudflarestorage.com");
+    expect(u.pathname).toBe("/faceprint-videos/videos/1/ab.mp4");
+    expect(u.searchParams.get("X-Amz-Expires")).toBe("300");
+    expect(u.searchParams.get("X-Amz-Credential")).toBe("AKID/20261206/auto/s3/aws4_request");
+    expect(u.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("motion preview (ffmpeg-static)", () => {
+  it("makes a 4 s MP4 from the licensed image", async () => {
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    const mp4 = await motionPreview({ image: new Uint8Array(png), mime: "image/png" });
+    expect(isMp4(mp4)).toBe(true);
+  }, 30_000);
 });
