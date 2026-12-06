@@ -56,6 +56,11 @@ The same account uses both tabs.
    - Its admin key is created in the browser and stays there. It is never sent
      to the service.
    - Funding instructions, plus buttons to send USDC and CELO from your wallet.
+   - In a browser without the admin key, the card still shows the wallet the
+     agent's live session pays from, with its balance and the funding buttons.
+     Renders keep working: the agent pays with its own session key, only inside
+     the session that wallet granted. Granting or revoking needs the admin key
+     (**Import key**).
 2. **Brand agent (managed).**
    - The service creates the agent's keys and keeps them sealed: one key for
      the Self Agent ID, one for the Altana session.

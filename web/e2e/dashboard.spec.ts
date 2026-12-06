@@ -133,6 +133,16 @@ test("creator: create licence, consent + upload a synthetic photo, revoke delete
   await expect(page.getByTestId(`photos-${id}`)).toHaveText("0");
 });
 
+test("brand tab without the admin key in this browser still shows the Altana wallet the session pays from", async ({ page }) => {
+  await injectWallet(page, "USER_PRIVATE_KEY");
+  await connectAndSignIn(page);
+  await page.getByTestId("tab-brand").click();
+  await expect(page.getByTestId("altana-address")).toContainText("0xe17446C4bF00c53E961B1Cfbd3115f263282eecC");
+  await expect(page.getByTestId("altana-balance")).toContainText(/USDC · [0-9.]+ CELO/);
+  await expect(page.getByTestId("altana-no-key")).toContainText("admin key isn't in this browser");
+  await expect(page.getByTestId("revoke-session")).toBeDisabled();
+});
+
 test("brand: request a render, live steps, paid by brand", async ({ page }) => {
   test.skip(!process.env.E2E_RENDER, "pays from the Altana session on Sepolia: run with E2E_RENDER=1");
   await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });

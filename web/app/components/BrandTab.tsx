@@ -51,7 +51,11 @@ export function BrandTab({ address, token }: { address: Address; token: string }
   const [rendering, setRendering] = useState(false);
 
   useEffect(() => { setAdminKey(altana.storedAdminKey(address)); }, [address]);
-  const wallet = adminKey ? altana.walletAddressOf(adminKey) : undefined;
+  // the Altana wallet: from the admin key in this browser, else the one the agent's live session pays from (an
+  // address is enough to show it and its balance; only granting or revoking needs the key)
+  const wallet: Address | undefined = adminKey
+    ? altana.walletAddressOf(adminKey)
+    : agents?.[0]?.session?.walletAddress ?? agents?.[0]?.status.erc8004.wallet;
 
   const load = useCallback(async () => {
     try {
@@ -189,8 +193,8 @@ function WalletCard(p: {
   const { address, adminKey, setAdminKey, wallet, bal, busy, run, loadBal, setNote } = p;
   return (
     <section className="setcard" aria-label="Altana wallet">
-      <div className="hd"><h3>1 · Altana wallet</h3><SetPill ok={p.ok} yes="Funded" no={adminKey ? "Fund it" : "To do"} /></div>
-      {!adminKey ? (
+      <div className="hd"><h3>1 · Altana wallet</h3><SetPill ok={p.ok} yes="Funded" no={wallet ? "Fund it" : "To do"} /></div>
+      {!wallet ? (
         <>
           <p className="small muted">Holds your ad budget. Its admin key is generated in this browser and never sent to the service. Back it up.</p>
           <span className="row">
@@ -210,6 +214,15 @@ function WalletCard(p: {
             <button type="button" className="k-quiet" disabled={!!busy} onClick={() => run("fund-celo", async () => { const r = await sendCelo(wallet!, parseEther("0.5")); setNote({ text: "Sent 0.5 CELO to the Altana wallet.", tx: r.hash }); await loadBal(); })}>+ 0.5 CELO</button>
             <button type="button" className="k-quiet" onClick={() => void loadBal()}>Refresh</button>
           </span>
+          {!adminKey && (
+            <>
+              <p className="tiny muted" data-testid="altana-no-key">
+                Its admin key isn&apos;t in this browser. The agent keeps paying with its own session key, only inside the
+                session this wallet granted. Import the admin key here to grant a new session or revoke this one.
+              </p>
+              <ImportKey onImport={(k) => { altana.importAdminKey(address, k); setAdminKey(k as Hex); }} />
+            </>
+          )}
         </>
       )}
     </section>
