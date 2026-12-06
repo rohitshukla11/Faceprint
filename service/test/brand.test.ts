@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { NETWORKS } from "@faceprint/chain";
 import { faceprintSessionPermissions } from "@faceprint/chain/altana";
 import { privateKeyToAccount } from "viem/accounts";
-import type { Address, Hex } from "viem";
+import { keccak256, type Address, type Hex } from "viem";
+import { LocalVideoStore } from "../src/videoStore.js";
 import { createApp, type Facilitator } from "../src/app.js";
 import { Auth } from "../src/auth.js";
 import { AgentStore, checkGrantedPermissions, MANAGED_NOTICE } from "../src/brand.js";
@@ -46,12 +47,17 @@ const ledger: Ledger = {
   selfStatus: async (a) => (a.toLowerCase() === SELF_KEY_269.toLowerCase() ? { verified: true, selfAgentId: "269", owner: owner.address } : { verified: true, selfAgentId: "300" }),
   erc8004: async (id) => (id === 7n ? { owner: owner.address, wallet: WALLET } : { owner: other.address }),
   sessionSpendToday: async () => ({ limit: "30000", spent: "10000" }),
+  selfSiblings: async () => [{ agentId: "269", owner: owner.address }, { agentId: "284", owner: owner.address }, { agentId: "999", owner: other.address }],
+  balances: async () => ({ celo: "3980000000000000000", token: "60000" }),
+  txTime: async () => ({ ok: true, at: "2026-12-06T19:11:31.000Z" }),
 };
 
 let store: FileStore, dir: string, auth: Auth, agents: AgentStore;
 const app = () => createApp({
   config, chain, verifier, renderer: new MockRenderer(), store, facilitator: {} as Facilitator, auth,
-  brand: { agents, ledger, pub: {} as never, hasKey: async (_w, pk) => keysOnAccount.has(pk.toLowerCase()), retryDelayMs: 1 },
+  video: { images: new LocalVideoStore(join(dir, "images"), "secret", store, "http://test", "images") } as never,
+  brand: { agents, ledger, pub: {} as never, hasKey: async (_w, pk) => keysOnAccount.has(pk.toLowerCase()), retryDelayMs: 1,
+    altanaRecord: { wallet: WALLET, capPerDay: "0.05", expiry: "2026-12-07T19:07:02Z", grantTx: `0x${"0d".repeat(32)}`, revokeTx: `0x${"6f".repeat(32)}` } },
 });
 async function token(signer = owner) {
   const ch = await (await app().request(`/auth/challenge?address=${signer.address}`)).json();
@@ -176,6 +182,41 @@ describe("receipts, verify, anon", () => {
       expect(r.receipts.map((x: { receiptId: string; label: string }) => [x.receiptId, x.label])).toEqual([["3", "self-paid"], ["2", "self-paid"]]);
       expect((await (await call("/brand/receipts", {}, other)).json()).receipts).toEqual([]);
     } finally { allRows = undefined; }
+  });
+
+  it("linked status: ERC-8004 agent + agentWallet balances, the human's Self agents, the last Altana session (read-only)", async () => {
+    const h = (b: string) => `0x${b.repeat(32)}` as Hex;
+    allRows = [
+      receipt({ receiptId: "3", payer: SELF_KEY_269, renderHash: h("03"), creator: owner.address }),
+      receipt({ receiptId: "2", payer: WALLET, renderHash: h("02"), creator: owner.address }),
+    ];
+    try {
+      await store.set(`receipt:${h("02")}`, { erc8004AgentId: "7" });
+      const r = await (await call("/brand/linked")).json();
+      expect(r.erc8004).toEqual([{ agentId: "7", wallet: WALLET, balances: { celo: "3980000000000000000", token: "60000" } }]);
+      expect(r.self.map((s: { agentId: string }) => s.agentId)).toEqual(["269", "284"]); // 999 belongs to someone else
+      expect(r.session).toMatchObject({ wallet: WALLET, capPerDay: "0.05", revokedAt: "2026-12-06T19:11:31.000Z" });
+      const o = await (await call("/brand/linked", {}, other)).json();
+      expect(o).toMatchObject({ erc8004: [], self: [] });
+      expect(o.session).toBeUndefined();
+    } finally { allRows = undefined; }
+  });
+
+  it("restores a receipt image only for the licence's creator and only if keccak256(bytes) is the on-chain renderHash", async () => {
+    const bytes = new TextEncoder().encode("rendered image bytes");
+    const rh = keccak256(bytes);
+    const saved = ledger.lookup;
+    ledger.lookup = async (q) => (q.toLowerCase() === rh ? { receipt: receipt({ receiptId: "1", licenceId: "1", renderHash: rh, creator: owner.address }), tagged: true, explorer: "x" } : undefined);
+    try {
+      const post = (body: unknown, signer = owner) => call("/brand/receipt-image", { method: "POST", body: JSON.stringify(body) }, signer);
+      const b64 = Buffer.from(bytes).toString("base64");
+      expect((await post({ renderHash: rh, base64: Buffer.from("other bytes").toString("base64") })).status).toBe(409);
+      expect((await post({ renderHash: rh, base64: b64 }, other)).status).toBe(403);
+      expect((await post({ renderHash: `0x${"ee".repeat(32)}`, base64: b64 })).status).toBe(404);
+      const ok = await post({ renderHash: rh, base64: b64 });
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toMatchObject({ ok: true, receiptId: "1", bytes: bytes.length });
+    } finally { ledger.lookup = saved; }
   });
 
   it("verify finds a receipt by renderHash with the service's label", async () => {

@@ -6,12 +6,14 @@
  */
 import { faceprintRegistryAbi, FORMAT, identityRegistryAbi, loadDoNotList, NETWORKS, verifyTagged, videoTermsOf, type ChainName, type VideoTerms } from "@faceprint/chain";
 import { keyHashForSessionOrKey, spendInfosAbi } from "@faceprint/chain/altana";
-import { pad, parseAbi, parseEventLogs, type Address, type Hash, type Hex, type PublicClient } from "viem";
+import { erc20Abi, pad, parseAbi, parseEventLogs, type Address, type Hash, type Hex, type PublicClient } from "viem";
 
 const selfRegistryAbi = parseAbi([
   "function isVerifiedAgent(bytes32 agentPubKey) view returns (bool)",
   "function getAgentId(bytes32 agentPubKey) view returns (uint256)",
   "function ownerOf(uint256 tokenId) view returns (address)",
+  "function getHumanNullifier(uint256 agentId) view returns (uint256)",
+  "function getAgentsForNullifier(uint256 nullifier) view returns (uint256[])",
 ]);
 const FORMAT_NAME = Object.fromEntries(Object.entries(FORMAT).map(([k, v]) => [v, k])) as Record<number, string>;
 const eq = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -38,6 +40,12 @@ export interface Ledger {
   /** owner: the human's wallet that holds the Self Agent ID NFT (linked mode) */
   selfStatus(agentAddress: Address): Promise<{ verified: boolean; selfAgentId?: string; owner?: Address }>;
   erc8004(agentId: bigint): Promise<{ owner?: Address; wallet?: Address }>;
+  /** Self Agent IDs of the same human as agentId, each with the wallet holding its NFT */
+  selfSiblings(agentId: bigint): Promise<{ agentId: string; owner?: Address }[]>;
+  /** CELO and payment-token balances (public reads) */
+  balances(address: Address): Promise<{ celo: string; token: string }>;
+  /** a mined transaction's status and block time */
+  txTime(hash: Hex): Promise<{ ok: boolean; at: string } | undefined>;
   sessionSpendToday(wallet: Address, sessionPublicKey: Hex, token: Address): Promise<{ limit: string; spent: string } | undefined>;
 }
 
@@ -157,6 +165,32 @@ export class ChainLedger implements Ledger {
     const owner = await this.pub.readContract({ address: identity, abi: identityRegistryAbi, functionName: "ownerOf", args: [agentId] }).catch(() => undefined);
     const w = await this.pub.readContract({ address: identity, abi: identityRegistryAbi, functionName: "getAgentWallet", args: [agentId] }).catch(() => undefined);
     return { owner, wallet: w && !/^0x0{40}$/.test(w) ? w : undefined };
+  }
+
+  async selfSiblings(agentId: bigint) {
+    const reg = NETWORKS[this.selfChain].self.registry;
+    const n = await this.selfPub.readContract({ address: reg, abi: selfRegistryAbi, functionName: "getHumanNullifier", args: [agentId] });
+    const ids = n > 0n ? await this.selfPub.readContract({ address: reg, abi: selfRegistryAbi, functionName: "getAgentsForNullifier", args: [n] }) : [agentId];
+    return Promise.all(ids.slice(0, 20).map(async (id) => ({
+      agentId: id.toString(),
+      owner: await this.selfPub.readContract({ address: reg, abi: selfRegistryAbi, functionName: "ownerOf", args: [id] }).catch(() => undefined),
+    })));
+  }
+
+  async balances(address: Address) {
+    const token = NETWORKS[this.chain].token.address;
+    const [celo, tok] = await Promise.all([
+      this.pub.getBalance({ address }),
+      this.pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [address] }),
+    ]);
+    return { celo: celo.toString(), token: tok.toString() };
+  }
+
+  async txTime(hash: Hex) {
+    const r = await this.pub.getTransactionReceipt({ hash }).catch(() => undefined);
+    if (!r) return undefined;
+    const b = await this.pub.getBlock({ blockNumber: r.blockNumber });
+    return { ok: r.status === "success", at: new Date(Number(b.timestamp) * 1000).toISOString() };
   }
 
   async sessionSpendToday(wallet: Address, sessionPublicKey: Hex, token: Address) {

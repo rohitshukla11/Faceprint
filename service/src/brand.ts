@@ -29,7 +29,7 @@ import { NETWORKS, type ChainName } from "@faceprint/chain";
 import { APPROVE_SIGNATURE, PAY_SIGNATURE, accountHasKey, keyHashForSessionOrKey, sessionFromStored, type StoredSession } from "@faceprint/chain/altana";
 import { runRender, type Step } from "@faceprint/agent/core";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { getAddress, type Address, type Hex, type PublicClient } from "viem";
+import { getAddress, keccak256, type Address, type Hex, type PublicClient } from "viem";
 import { randomBytes } from "node:crypto";
 import type { Auth } from "./auth.js";
 import type { ServiceConfig } from "./config.js";
@@ -127,6 +127,8 @@ export type BrandDeps = {
   signerFor?: (a: ManagedAgent, key: Hex) => { address: string; signRequest(m: string, u: string, b?: string): Promise<Record<string, string>> };
   hasKey?: (wallet: Address, publicKey: Hex) => Promise<boolean>;
   retryDelayMs?: number;
+  /** the account holder's last Altana session, from the public deployment record (deployments/<net>.json altana) */
+  altanaRecord?: { wallet: Address; capPerDay?: string; expiry?: string; grantTx?: Hex; revokeTx?: Hex };
 };
 
 export function mountBrand(d: BrandDeps) {
@@ -267,29 +269,89 @@ export function mountBrand(d: BrandDeps) {
     });
   });
 
-  app.get("/brand/receipts", async (c) => {
-    const who = auth.verify(c.req.header("authorization"));
-    if (!who) return c.json({ error: "login_required" }, 401);
+  /**
+   * The account's receipts: paid by the account, its managed agents or their sessions, or by agents it runs
+   * elsewhere (e.g. the CLI), linked by public on-chain identity only: a Self agent whose Self Agent ID NFT the account
+   * holds, or the agentWallet of an ERC-8004 agent it owns. Also returns those linked identities.
+   */
+  async function linkedFor(who: Address) {
     const list = await agents.list(who);
     const payers = [who, ...list.map((a) => a.selfAddress), ...list.flatMap((a) => (a.session ? [a.session.walletAddress] : []))];
     const direct = new Set(payers.map((p) => p.toLowerCase()));
-    // agents the account runs outside this service (e.g. from the CLI), linked by public on-chain identity only:
-    // a Self agent whose Self Agent ID NFT the account holds, or the agentWallet of an ERC-8004 agent it owns
-    const selfOwner = new Map<string, Promise<boolean>>();
+    const selfIds = new Map<string, Promise<string | undefined>>(); // payer → Self agent id held by the account
     const erc8004 = new Map<string, Promise<{ owner?: Address; wallet?: Address }>>();
+    const linkedErc = new Map<string, Address>(); // ERC-8004 id → its agentWallet
     const linked = async (r: ReceiptRow) => {
       const p = r.payer.toLowerCase();
       if (direct.has(p)) return true;
-      if (!selfOwner.has(p)) selfOwner.set(p, ledger.selfStatus(r.payer).then((s) => eq(s.owner, who)).catch(() => false));
-      if (await selfOwner.get(p)) return true;
+      if (!selfIds.has(p)) selfIds.set(p, ledger.selfStatus(r.payer).then((s) => (eq(s.owner, who) ? s.selfAgentId : undefined)).catch(() => undefined));
+      if (await selfIds.get(p)) return true;
       const id = (await d.store.get<{ erc8004AgentId?: string }>(`receipt:${r.renderHash.toLowerCase()}`))?.erc8004AgentId;
       if (!id || !/^[0-9]+$/.test(String(id))) return false;
       if (!erc8004.has(String(id))) erc8004.set(String(id), ledger.erc8004(BigInt(id)).catch(() => ({})));
       const e = await erc8004.get(String(id))!;
-      return eq(e.owner, who) && eq(e.wallet, r.payer);
+      if (!(eq(e.owner, who) && eq(e.wallet, r.payer))) return false;
+      linkedErc.set(String(id), e.wallet!);
+      return true;
     };
     const all = await ledger.allReceipts();
     const rows = (await Promise.all(all.map(async (r) => ((await linked(r)) ? r : undefined)))).filter((r): r is ReceiptRow => !!r);
+    const self = new Map<string, Address>();
+    for (const [payer, idp] of selfIds) { const id = await idp; if (id) self.set(id, getAddress(payer)); }
+    return { rows, self, erc8004: linkedErc };
+  }
+
+  /**
+   * Read-only status of setups the account made outside this browser (e.g. from the CLI), from public chain data:
+   * its ERC-8004 agents and their agentWallet (balances), its Self agents (all of the same human, NFT held by the
+   * account), and the last Altana session from the public deployment record, checked on-chain. No keys.
+   */
+  app.get("/brand/linked", async (c) => {
+    const who = auth.verify(c.req.header("authorization"));
+    if (!who) return c.json({ error: "login_required" }, 401);
+    const { self, erc8004 } = await linkedFor(who);
+    const selfAgents = new Map<string, { agentId: string; key?: Address }>();
+    for (const [id, key] of self) {
+      selfAgents.set(id, { agentId: id, key });
+      for (const s of await ledger.selfSiblings(BigInt(id)).catch(() => [])) if (eq(s.owner, who) && !selfAgents.has(s.agentId)) selfAgents.set(s.agentId, { agentId: s.agentId });
+    }
+    const wallets = await Promise.all([...erc8004].map(async ([agentId, wallet]) => ({ agentId, wallet, balances: await ledger.balances(wallet).catch(() => undefined) })));
+    const rec = d.altanaRecord;
+    let session;
+    if (rec?.wallet && wallets.some((w) => eq(w.wallet, rec.wallet))) {
+      const revoked = rec.revokeTx ? await ledger.txTime(rec.revokeTx).catch(() => undefined) : undefined;
+      session = { wallet: rec.wallet, capPerDay: rec.capPerDay, expiry: rec.expiry, grantTx: rec.grantTx, ...(revoked?.ok ? { revokeTx: rec.revokeTx, revokedAt: revoked.at } : {}) };
+    }
+    return c.json({
+      erc8004: wallets, self: [...selfAgents.values()].sort((a, b) => Number(a.agentId) - Number(b.agentId)), session,
+      registries: { erc8004: net.erc8004.identity, self: NETWORKS[config.selfChain].self.registry },
+    });
+  });
+
+  /**
+   * The licence's creator restores a receipt's image (e.g. from the machine that rendered it before hosting moved):
+   * accepted only if keccak256(bytes) is the receipt's on-chain renderHash.
+   */
+  app.post("/brand/receipt-image", async (c) => {
+    const who = auth.verify(c.req.header("authorization"));
+    if (!who) return c.json({ error: "login_required" }, 401);
+    if (!d.images) return c.json({ error: "images_off" }, 404);
+    const b = (await c.req.json().catch(() => ({}))) as { renderHash?: string; base64?: string };
+    if (!b.renderHash || !/^0x[0-9a-fA-F]{64}$/.test(b.renderHash) || !b.base64) return c.json({ error: "bad_request" }, 400);
+    const found = await ledger.lookup(b.renderHash as Hex);
+    if (!found || !eq(found.receipt.renderHash, b.renderHash)) return c.json({ error: "no_receipt" }, 404);
+    if (!eq(found.receipt.creator, who)) return c.json({ error: "not_creator", reason: "only the licence's creator restores its images" }, 403);
+    const bytes = new Uint8Array(Buffer.from(b.base64, "base64"));
+    if (!bytes.length || bytes.length > 12_000_000) return c.json({ error: "bad_request", reason: "1 byte to 12 MB" }, 400);
+    if (keccak256(bytes).toLowerCase() !== b.renderHash.toLowerCase()) return c.json({ error: "hash_mismatch", reason: "keccak256(bytes) is not the on-chain renderHash" }, 409);
+    await d.images.put(BigInt(found.receipt.licenceId), b.renderHash, bytes);
+    return c.json({ ok: true, receiptId: found.receipt.receiptId, licenceId: found.receipt.licenceId, bytes: bytes.length });
+  });
+
+  app.get("/brand/receipts", async (c) => {
+    const who = auth.verify(c.req.header("authorization"));
+    if (!who) return c.json({ error: "login_required" }, 401);
+    const { rows } = await linkedFor(who);
     const out = await Promise.all(rows.map(async (r) => {
       const label = r.selfPaid || eq(r.creator, who) ? "self-paid" : "paid by brand";
       const off = await d.store.get<{ media?: string; contentLabel?: string; videoModel?: string }>(`receipt:${r.renderHash.toLowerCase()}`);

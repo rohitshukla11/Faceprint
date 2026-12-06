@@ -98,7 +98,11 @@ if (auth && process.env.MEDIA_ENCRYPTION_KEY) {
   const dep = new URL(`deployments/${config.chain === "celo" ? "mainnet" : "sepolia"}.json`, root);
   const fromBlock = existsSync(dep) ? BigInt(JSON.parse(readFileSync(dep, "utf8")).registry?.block ?? 0) : 0n;
   const ledger = new ChainLedger(config.chain, pub as never, config.registry, fromBlock, selfPub as never, config.selfChain);
-  brand = { agents, ledger, pub: pub as never };
+  const altana = existsSync(dep) ? JSON.parse(readFileSync(dep, "utf8")).altana : undefined;
+  const altanaRecord = altana?.wallet
+    ? { wallet: altana.wallet, capPerDay: altana.grant?.capUsdtPerDay, expiry: altana.grant?.expiry, grantTx: altana.grant?.tx, revokeTx: altana.revoke?.tx }
+    : undefined;
+  brand = { agents, ledger, pub: pub as never, altanaRecord };
   if (process.env.SEED_BRAND_AGENT !== "0") await seedBrandAgent({ root, chain: config.chain, selfChain: config.selfChain, store, agents }).catch((e: Error) => console.log(`brand agent not seeded: ${e.message}`));
   console.log("managed brand agents on (keys sealed at rest)");
 }

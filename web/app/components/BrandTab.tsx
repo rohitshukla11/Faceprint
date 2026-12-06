@@ -3,7 +3,7 @@
  * The brand workspace: who the brand is, its numbers, "Set up once" (Altana wallet, agent identity, spending session),
  * a brief for the managed agent, and its receipts beside the agent's live activity.
  */
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { formatEther, formatUnits, parseEther, parseUnits, type Address, type Hex } from "viem";
 import { caip10, registrationRecord, toDataUri } from "@faceprint/chain/erc8004";
 import { NETWORKS } from "@faceprint/chain/networks";
@@ -39,6 +39,16 @@ type Run = (n: string, fn: () => Promise<void>) => Promise<void>;
 type Note = (n: { text: string; tx?: string }) => void;
 type RenderResult = { status: number; body?: any; payTx?: string };
 
+/** Setups the account made outside this browser (e.g. from the CLI), read from public chain data by the service. */
+type Linked = {
+  erc8004: { agentId: string; wallet: Address }[];
+  self: { agentId: string; key?: Address }[];
+  session?: { wallet: Address; capPerDay?: string; expiry?: string; grantTx?: string; revokeTx?: string; revokedAt?: string };
+  registries: { erc8004: Address; self: Address };
+};
+const nftUrl = (registry: string, id: string) => `${NET.explorer}/token/${registry}/instance/${id}`;
+const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
 const SetPill = ({ ok, yes, no }: { ok: boolean; yes: string; no: string }) => <span className={`status ${ok ? "ok" : "amber"}`}>{ok ? yes : no}</span>;
 
 export function BrandTab({ address, token }: { address: Address; token: string }) {
@@ -52,19 +62,21 @@ export function BrandTab({ address, token }: { address: Address; token: string }
   const [steps, setSteps] = useState<Step[]>([]);
   const [result, setResult] = useState<RenderResult>();
   const [rendering, setRendering] = useState(false);
+  const [linked, setLinked] = useState<Linked>();
 
   useEffect(() => { setAdminKey(altana.storedAdminKey(address)); }, [address]);
   // the Altana wallet: from the admin key in this browser, else the one the agent's live session pays from (an
   // address is enough to show it and its balance; only granting or revoking needs the key)
   const wallet: Address | undefined = adminKey
     ? altana.walletAddressOf(adminKey)
-    : agents?.[0]?.session?.walletAddress ?? agents?.[0]?.status.erc8004.wallet;
+    : agents?.[0]?.session?.walletAddress ?? agents?.[0]?.status.erc8004.wallet ?? linked?.erc8004[0]?.wallet;
 
   const load = useCallback(async () => {
     try {
       setAgents((await api<{ agents: Agent[] }>("/brand/agents", { token })).agents);
       setReceipts((await api<{ receipts: Receipt[] }>("/brand/receipts", { token })).receipts);
     } catch (e) { setErr((e as Error).message); }
+    setLinked(await api<Linked>("/brand/linked", { token }).catch(() => undefined));
   }, [token]);
   useEffect(() => { void load(); }, [load]);
   const loadBal = useCallback(async () => { if (wallet) setBal(await altana.balances(wallet)); }, [wallet]);
@@ -106,7 +118,15 @@ export function BrandTab({ address, token }: { address: Address; token: string }
   const agent = agents?.[0];
   const budget = agent?.status.budget;
   const live = !!(agent?.session && agent.status.sessionLive);
-  const done: [boolean, boolean, boolean] = [!!bal && bal.token > 0n, !!agent && agent.status.self.verified && !!agent.erc8004AgentId, live];
+  // linked on-chain (set up from the CLI): shown read-only when this browser has no managed agent
+  const ln = !agent && linked && (linked.erc8004.length || linked.self.length) ? linked : undefined;
+  const lastSession = ln?.session;
+  const linkedWallet = !adminKey && !agent && !!ln?.erc8004.length && wallet === ln.erc8004[0]!.wallet;
+  const done: [boolean, boolean, boolean] = [
+    !!bal && bal.token > 0n,
+    (!!agent && agent.status.self.verified && !!agent.erc8004AgentId) || (!!ln?.erc8004.length && !!ln.self.length),
+    live || !!lastSession,
+  ];
   const n = done.filter(Boolean).length;
 
   return (
@@ -124,6 +144,9 @@ export function BrandTab({ address, token }: { address: Address; token: string }
             {agent && (agent.status.self.verified ? <span className="chip lime">✓ Self agent #{agent.status.self.selfAgentId}</span> : <span className="chip">Self: not registered</span>)}
             {agent?.erc8004AgentId && <span className="chip sky">ERC-8004 #{agent.erc8004AgentId}</span>}
             {agent && (live ? <span className="chip sky">Up to {fmtToken(agent.session!.capAtomic)} a day</span> : <span className="chip">No spending session</span>)}
+            {ln?.self.map((s) => <span key={s.agentId} className="chip lime">✓ Self agent #{s.agentId}</span>)}
+            {ln?.erc8004.map((e) => <span key={e.agentId} className="chip sky">ERC-8004 #{e.agentId}</span>)}
+            {lastSession?.revokedAt && <span className="chip">Session revoked</span>}
             <a className="chip" href={addrUrl(REGISTRY)} target="_blank" rel="noreferrer">The registry ↗</a>
           </div>
         </div>
@@ -132,8 +155,8 @@ export function BrandTab({ address, token }: { address: Address; token: string }
       <section className="stats" aria-label="Your numbers">
         <div className="stat accent"><span className="k">Spent today</span><span className="v">{budget ? fmtToken(budget.spent) : "—"}</span><span className="n">{budget ? `of ${fmtToken(budget.limit)} daily cap` : "no live session"}</span></div>
         <div className="stat"><span className="k">Altana balance</span><span className="v">{bal ? Number(formatUnits(bal.token, NET.token.decimals)).toFixed(2) : "—"}</span><span className="n">{bal ? `${NET.token.symbol} · ${Number(formatEther(bal.celo)).toFixed(3)} CELO for fees` : "no wallet in this browser"}</span></div>
-        <div className="stat"><span className="k">Daily cap</span><span className="v">{live ? Number(formatUnits(BigInt(agent!.session!.capAtomic), NET.token.decimals)).toFixed(2) : "—"}</span><span className="n">{live ? `${NET.token.symbol}, enforced by the account` : "grant a session"}</span></div>
-        <div className="stat"><span className="k">Session ends</span><span className="v">{live ? new Date(agent!.session!.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}</span><span className="n">{live ? new Date(agent!.session!.expiry * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "no live session"}</span></div>
+        <div className="stat"><span className="k">Daily cap</span><span className="v">{live ? Number(formatUnits(BigInt(agent!.session!.capAtomic), NET.token.decimals)).toFixed(2) : lastSession?.capPerDay ?? "—"}</span><span className="n">{live ? `${NET.token.symbol}, enforced by the account` : lastSession?.capPerDay ? `${NET.token.symbol} a day · last session` : "grant a session"}</span></div>
+        <div className="stat"><span className="k">Session ends</span><span className="v">{live ? new Date(agent!.session!.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : lastSession?.revokedAt ? "Revoked" : "—"}</span><span className="n">{live ? new Date(agent!.session!.expiry * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : lastSession?.revokedAt ? when(lastSession.revokedAt) : "no live session"}</span></div>
         <div className="stat"><span className="k">Receipts</span><span className="v">{receipts ? receipts.length : "—"}</span><span className="n">verifiable on-chain</span></div>
       </section>
 
@@ -146,10 +169,18 @@ export function BrandTab({ address, token }: { address: Address; token: string }
           <span className="prog" aria-label={`${n} of 3 done`}>{n} of 3 <span style={{ display: "flex", gap: 4 }}>{done.map((d, i) => <i key={i} className={d ? "on" : ""} />)}</span></span>
         </div>
         <div className="cards">
-          <WalletCard address={address} adminKey={adminKey} setAdminKey={setAdminKey} wallet={wallet} bal={bal} busy={busy} run={run} loadBal={loadBal} setNote={setNote} ok={done[0]} />
+          <WalletCard address={address} adminKey={adminKey} setAdminKey={setAdminKey} wallet={wallet} bal={bal} busy={busy} run={run} loadBal={loadBal} setNote={setNote} ok={done[0]} linkedNote={linkedWallet ? `Linked on-chain: the agentWallet of ERC-8004 #${ln!.erc8004[0]!.agentId} (created from the CLI). Admin key not in this browser.` : undefined} />
           <section className="setcard" aria-label="Agent identity">
-            <div className="hd"><h3>2 · Agent identity</h3><SetPill ok={done[1]} yes="Verified" no="To do" /></div>
-            {!agents ? <p className="small muted">Loading…</p> : !agent ? (
+            <div className="hd"><h3>2 · Agent identity</h3><SetPill ok={done[1]} yes={ln ? "Linked" : "Verified"} no="To do" /></div>
+            {!agents ? <p className="small muted">Loading…</p> : !agent && ln ? (
+              <>
+                <dl className="kv small" data-testid="linked-identity">
+                  {ln.erc8004.map((e) => <Fragment key={e.agentId}><dt>ERC-8004</dt><dd><a href={nftUrl(ln.registries.erc8004, e.agentId)} target="_blank" rel="noreferrer">#{e.agentId} ↗</a> · pays from <a className="mono" href={addrUrl(e.wallet)} target="_blank" rel="noreferrer">{short(e.wallet)}</a></dd></Fragment>)}
+                  {ln.self.map((s) => <Fragment key={s.agentId}><dt>Self agent</dt><dd><a href={nftUrl(ln.registries.self, s.agentId)} target="_blank" rel="noreferrer">#{s.agentId} ↗</a>{s.key && <> · key <a className="mono" href={addrUrl(s.key)} target="_blank" rel="noreferrer">{short(s.key)}</a></>}</dd></Fragment>)}
+                </dl>
+                <p className="tiny muted">Linked on-chain: you own these identities. The agent runs from the CLI, so its keys are not on this service.</p>
+              </>
+            ) : !agent ? (
               <>
                 <p className="small muted">Create the agent that buys renders for you. Its keys are generated and sealed on the service.</p>
                 <button type="button" className="btn k-ink sm" data-testid="create-agent" disabled={!!busy} onClick={() => run("agent", async () => { await api("/brand/agents", { method: "POST", token, body: JSON.stringify({ name: "brand agent" }) }); await load(); })}>Create managed agent</button>
@@ -160,7 +191,16 @@ export function BrandTab({ address, token }: { address: Address; token: string }
           </section>
           <section className="setcard" aria-label="Spending session">
             <div className="hd"><h3>3 · Spending session</h3><SetPill ok={live} yes="Live" no="To do" /></div>
-            {agent ? <SessionCard agent={agent} token={token} adminKey={adminKey} busy={busy} run={run} reload={load} setNote={setNote} /> : <p className="small muted">Create the agent first.</p>}
+            {agent ? <SessionCard agent={agent} token={token} adminKey={adminKey} busy={busy} run={run} reload={load} setNote={setNote} /> : lastSession ? (
+              <>
+                <dl className="kv small" data-testid="linked-session">
+                  <dt>Cap</dt><dd>{lastSession.capPerDay} {NET.token.symbol} a day</dd>
+                  <dt>Status</dt><dd>{lastSession.revokedAt ? <>revoked {when(lastSession.revokedAt)}, tx <a className="mono" href={txUrl(lastSession.revokeTx!)} target="_blank" rel="noreferrer">{short(lastSession.revokeTx)} ↗</a></> : "granted"}</dd>
+                  {lastSession.grantTx && <><dt>Granted</dt><dd><a className="mono" href={txUrl(lastSession.grantTx)} target="_blank" rel="noreferrer">{short(lastSession.grantTx)} ↗</a></dd></>}
+                </dl>
+                <p className="tiny muted">Last session of the linked Altana wallet, from the public deployment record and checked on-chain.</p>
+              </>
+            ) : <p className="small muted">Create the agent first.</p>}
           </section>
         </div>
       </section>
@@ -208,7 +248,7 @@ export function BrandTab({ address, token }: { address: Address; token: string }
 
 function WalletCard(p: {
   address: Address; adminKey: Hex | null; setAdminKey: (k: Hex) => void; wallet?: Address; bal?: { celo: bigint; token: bigint };
-  busy?: string; run: Run; loadBal: () => Promise<void>; setNote: Note; ok: boolean;
+  busy?: string; run: Run; loadBal: () => Promise<void>; setNote: Note; ok: boolean; linkedNote?: string;
 }) {
   const { address, adminKey, setAdminKey, wallet, bal, busy, run, loadBal, setNote } = p;
   return (
@@ -226,6 +266,7 @@ function WalletCard(p: {
         <>
           <dl className="kv small">
             <dt>Address</dt><dd className="mono" data-testid="altana-address"><a href={addrUrl(wallet!)} target="_blank" rel="noreferrer">{wallet}</a></dd>
+            {p.linkedNote && <><dt>Status</dt><dd className="small" data-testid="altana-linked">{p.linkedNote}</dd></>}
             <dt>Balance</dt><dd data-testid="altana-balance">{bal ? `${formatUnits(bal.token, NET.token.decimals)} ${NET.token.symbol} · ${Number(formatEther(bal.celo)).toFixed(3)} CELO` : "…"}</dd>
           </dl>
           <p className="tiny muted">{NET.token.symbol} pays for renders; CELO pays relay fees ({NET.chainId === 42220
@@ -238,10 +279,10 @@ function WalletCard(p: {
           </span>
           {!adminKey && (
             <>
-              <p className="tiny muted" data-testid="altana-no-key">
+              {!p.linkedNote && <p className="tiny muted" data-testid="altana-no-key">
                 Its admin key isn&apos;t in this browser. The agent keeps paying with its own session key, only inside the
                 session this wallet granted. Import the admin key here to grant a new session or revoke this one.
-              </p>
+              </p>}
               <ImportKey onImport={(k) => { altana.importAdminKey(address, k); setAdminKey(k as Hex); }} />
             </>
           )}
