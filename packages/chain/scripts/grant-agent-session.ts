@@ -75,5 +75,5 @@ if (session.status !== "granted") throw new Error(`grant ${session.status}: ${JS
 const tag = session.transactionHash ? await verifyTagged(pub, session.transactionHash) : null;
 const dir = new URL(".agent/", ROOT);
 if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-writeFileSync(new URL("brand-agent.altana-session.json", dir), JSON.stringify({ chain: name, registry, grantTx: session.transactionHash, session: sessionToStored(session) }, null, 2));
-console.log(`granted ${session.transactionHash ? txUrl(name, session.transactionHash) : "(no tx)"}; tag ${tag ? "ok" : "n/a"}; stored .agent/brand-agent.altana-session.json`);
+writeFileSync(new URL(name === "celo" ? "brand-agent.altana-session.celo.json" : "brand-agent.altana-session.json", dir), JSON.stringify({ chain: name, registry, grantTx: session.transactionHash, session: sessionToStored(session) }, null, 2));
+console.log(`granted ${session.transactionHash ? txUrl(name, session.transactionHash) : "(no tx)"}; tag ${tag ? "ok" : "n/a"}; stored .agent/${name === "celo" ? "brand-agent.altana-session.celo.json" : "brand-agent.altana-session.json"}`);

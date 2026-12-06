@@ -80,8 +80,10 @@ function selfAgentFor(agent?: string): SelfAgent {
 }
 
 function altanaSession(name: ChainName) {
-  const p = new URL(".agent/brand-agent.altana-session.json", ROOT);
-  if (!existsSync(p)) throw new Error("no .agent/brand-agent.altana-session.json: run `pnpm --filter @faceprint/chain grant:session -- --send`");
+  // mainnet keeps its own file, so a mainnet grant never replaces the Sepolia session
+  const f = `.agent/brand-agent.altana-session${name === "celo" ? ".celo" : ""}.json`;
+  const p = new URL(f, ROOT);
+  if (!existsSync(p)) throw new Error(`no ${f}: run \`pnpm --filter @faceprint/chain grant:session -- --send\``);
   const stored = json(p) as { chain: string; session: StoredSession };
   if (stored.chain !== name) throw new Error(`stored Altana session is for ${stored.chain}`);
   const k = process.env.BRAND_AGENT_SESSION_KEY;

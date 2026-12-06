@@ -9,7 +9,7 @@ ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$ROOT"
 
 ALLOWED='^\./packages/chain/(src/tagged\.ts|test/tagged\.test\.ts):'
-EXCLUDES=(--exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.next --exclude-dir=out
+EXCLUDES=(--exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.next --exclude-dir=".next-*" --exclude-dir=out
   --exclude-dir=cache --exclude-dir=broadcast --exclude-dir=lib --exclude-dir=.git)
 
 SEND_RE='\b(sendTransaction|sendRawTransaction|writeContract|sendUserOperation|sendCalls|deployContract)'

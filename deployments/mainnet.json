@@ -30,6 +30,29 @@
       "registerTx": "0x971d2e3793d7aecf7d9cad3c395cd4da3e2fc9900cec1e6fe324199ab647f261",
       "self": true,
       "tagVerified": true
+    },
+    "brand-agent": {
+      "owner": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "erc8004Registry": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+      "erc8004AgentId": "10303",
+      "registerTx": "0x5a36bc49de0ae4da2b1932ef4e040e10f61e2e84e951e732d73e8445c2028406",
+      "self": true,
+      "tagVerified": true,
+      "selfChain": "celo",
+      "selfAgentId": "269",
+      "linkTx": "0xe6626daf1b9dfedaccd5cd41986b0659b51d14db04ac02f5f2587409680b1982",
+      "registrations": [
+        {
+          "agentId": 10303,
+          "agentRegistry": "eip155:42220:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+        },
+        {
+          "agentId": 269,
+          "agentRegistry": "eip155:42220:0xaC3DF9ABf80d0F5c020C06B04Cced27763355944"
+        }
+      ],
+      "agentWallet": "0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB",
+      "setWalletTx": "0x01729e9b4cf07240703187cce094a4157214843a1069a709e8a628c36a4eec84"
     }
   },
   "licences": [
@@ -88,12 +111,63 @@
         "renderer": "gemini:gemini-2.5-flash-image",
         "renderCostUsd": "0.0388",
         "media": "image",
-        "contentLabel": "AI-generated · licensed likeness"
+        "contentLabel": "AI-generated \u00b7 licensed likeness"
       },
       "checks": {
         "settleDirectTagged": true,
         "facilitatorPayment": "success"
       }
+    }
+  },
+  "altana": {
+    "fundCelo": {
+      "tx": "0xfed06a98b74883c5c65c46033aeab43aa2817091850604707b4e39cbd6ed2ab2",
+      "celo": "15"
+    },
+    "fundUsdt": {
+      "tx": "0x51bcddcf2a95925686230f4e2aa9219152761c12a8a0e038ae856f078c41967a",
+      "usdt": "0.04"
+    },
+    "topupUsdt": {
+      "tx": "0x9e707b77c54e0795e72f2b9cc31e9004c21592264c39ea3c94adf3965b85ec4d",
+      "usdt": "0.04",
+      "why": "so the 0.06 video pay meets the session cap, not the wallet balance"
+    },
+    "wallet": "0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB",
+    "grant": {
+      "tx": "0xd945f4b03ae4e03adb03c37ae9f68effc627e08a47d73f0f032d935b7f2240c9",
+      "register": false,
+      "capUsdtPerDay": "0.05",
+      "feeCapCeloPerDay": "2",
+      "expiry": "2026-12-07T19:07:02Z",
+      "allowlist": [
+        "USDT.approve(address,uint256)",
+        "FaceprintRegistry.pay(uint256,bytes32,uint256,uint8)"
+      ]
+    },
+    "pay": {
+      "tx": "0xd5ef76e87ca8a81f304c943652b9ef6905ce710ed28092adb0d540974391b29a",
+      "settleTx": "0x42cdf9df5eb1eb492ddc93ac6104fa4158b9f7af03c6b148b597383add9f6908",
+      "amount": "0.02",
+      "label": "self-paid",
+      "renderHash": "0x6b7f6c1544e6ecf1483f0311ccd5cde743d84a87c261ed41df05ab989abb0e9e"
+    },
+    "overCap": {
+      "amount": "0.06",
+      "result": "blocked: spend_limit_exceeded",
+      "statement": "This session key's spending limit does not cover this in USD\u20ae.",
+      "tx": null
+    },
+    "revoke": {
+      "startedAt": "2026-12-06T19:11:01.099Z",
+      "status": "revoked",
+      "tx": "0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89",
+      "tagDecoded": null
+    },
+    "afterRevoke": {
+      "amount": "0.02",
+      "result": "blocked: Key hash 0x8e3c45e1e47e5b4d7017ad5c223e37698643ca76bf000627d86e70a8c84ef648 is unknown",
+      "tx": null
     }
   }
 }

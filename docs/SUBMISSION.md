@@ -16,7 +16,12 @@ Status as of 7 Dec 2026, so every claim matches what runs:
   - one real image paid with x402 `exact` through the Celo facilitator, then a tagged `settleDirect` to the creator (receipt #1, **self-paid**).
 - **Celo Sepolia:**
   - the full flow, including the Altana session (grant, pay, over-cap refusal, revoke) and the per-human limit demo.
-- **Altana on mainnet:** not run yet.
+- **Altana on mainnet:** done.
+  - The account holder's Altana wallet granted the brand agent a session.
+  - The session paid for one real image, which is **self-paid**: the account holder is both the brand and the creator.
+  - A 0.06 video was blocked by the cap (`spend_limit_exceeded`).
+  - The session was revoked, and the next pay was blocked.
+  - Brand agent: ERC-8004 #10303.
 - **Labels:** renders where the brand and the creator are the same person are labelled **self-paid**.
 
 ---
@@ -43,11 +48,11 @@ The job. A brand's agent needs an ad with a real person's face. Today that means
 How an agent buys a render
 1. Self Agent ID decides who is served. Every request is signed by the agent's Self key. The service checks it before any price is quoted: a real adult who passes OFAC, and a daily render limit per person, keyed on Self's unique-person ID, so a second agent registered by the same person shares the same limit. If the agent presents an ERC-8004 identity, the same person must own it. An agent without a Self ID is refused before it ever sees a 402.
 2. x402 quote and payment in USDT (USDC on Sepolia). Standard x402 "exact" through the Celo facilitator, or an escrow scheme on our FaceprintRegistry so the job is refunded if the render fails.
-3. The brand's Altana Smart Agentic Wallet pays (escrow path). The brand grants its agent a session key that can only call token.approve and FaceprintRegistry.pay, up to a daily cap, until expiry. Past the cap or off the allowlist, the account itself refuses. One transaction revokes it. Run end to end on Celo Sepolia; not yet on mainnet.
+3. The brand's Altana Smart Agentic Wallet pays (escrow path). The brand grants its agent a session key that can only call token.approve and FaceprintRegistry.pay, up to a daily cap, until expiry. Past the cap or off the allowlist, the account itself refuses. One transaction revokes it. Run end to end on Celo mainnet and Sepolia; on mainnet the brand and the creator are the same person, so the paid render is labelled self-paid.
 4. The render. Gemini image generation with the licensed reference photo; optional 4-second video (Gemini Omni Flash) at the licence's video multiplier. Every output is labelled "AI-generated · licensed likeness".
 5. A public receipt. The registry settles to the creator and emits a receipt with the render's hash; anyone can verify a render by its hash or settle transaction. A render paid by the creator's own agent is labelled "self-paid".
 
-On Celo mainnet: FaceprintRegistry 0xdd89ee7a92155fcde9a28b10f592f046ed1b4773; the render service is ERC-8004 agent #10302; the brand agent is Self agent #269. Every transaction Faceprint sends carries the attribution tag celo_ec48d82b2245 (ERC-8021). Evidence: docs/MAINNET-EVIDENCE.md and docs/SEPOLIA-EVIDENCE.md.
+On Celo mainnet: FaceprintRegistry 0xdd89ee7a92155fcde9a28b10f592f046ed1b4773; the render service is ERC-8004 agent #10302; the brand agent is ERC-8004 agent #10303 and Self agent #269, and pays from Altana wallet 0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB. Every transaction Faceprint sends carries the attribution tag celo_ec48d82b2245 (ERC-8021). Evidence: docs/MAINNET-EVIDENCE.md and docs/SEPOLIA-EVIDENCE.md.
 
 Code: Self check in service/src/self.ts and service/src/app.ts (POST /render); Altana session in packages/chain/src/altana.ts; registry in contracts/; dashboard in web/; agent CLI in agent/.
 ```
@@ -77,21 +82,33 @@ x402 transaction hash (mainnet): facilitator payment 0x6891a433e5ee06b31c81fa514
 ## How it uses Altana (Altana track details)
 
 Loops asks for the Altana wallet address, the session key limits and a revoke
-transaction hash. Everything below ran on **Celo Sepolia**; the mainnet run is
-not done yet.
+transaction hash. It ran on **Celo mainnet** (6 Dec 2026) and on Celo Sepolia.
+On mainnet the account holder is both the brand and the creator, so the one
+paid render is **self-paid**.
 
 ```
 The brand agent never holds the brand's funds. The brand's Altana Smart Agentic Wallet grants the agent a session key, and the account enforces the limits on-chain:
 - Allowlist: token.approve + FaceprintRegistry.pay only (packages/chain/src/altana.ts, faceprintSessionPermissions).
-- Spend cap: per token, per day (0.2 USDC/day in the dashboard demo session).
-- Expiry: 3 days in the demo session.
-- One admin intent revokes it; the admin key stays in the owner's browser and never reaches the service.
+- Spend cap: per token, per day (mainnet: 0.05 USDT/day; relay-fee cap 2 CELO/day, set explicitly).
+- Expiry: 24 hours on mainnet.
+- One admin intent revokes it; the admin key stays with the owner and never reaches the service.
 
-Altana wallet (Celo Sepolia): 0xe17446C4bF00c53E961B1Cfbd3115f263282eecC
+CELO MAINNET (self-paid: the brand and the creator are the same person)
+Altana wallet: 0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB
+Brand agent: ERC-8004 #10303 (agentWallet = the Altana wallet, setAgentWallet 0x01729e9b4cf07240703187cce094a4157214843a1069a709e8a628c36a4eec84), Self #269
+Session grant, register:false, allowlist USDT.approve + FaceprintRegistry.pay, cap 0.05 USDT/day, 24 h: 0xd945f4b03ae4e03adb03c37ae9f68effc627e08a47d73f0f032d935b7f2240c9
+Session pay, 0.02 USDT into escrow (tag altana,celo_ec48d82b2245): 0xd5ef76e87ca8a81f304c943652b9ef6905ce710ed28092adb0d540974391b29a
+Real image settled to the creator, receipt labelled self-paid: 0x42cdf9df5eb1eb492ddc93ac6104fa4158b9f7af03c6b148b597383add9f6908
+Video request, 0.06 USDT (0.02 + 0.06 > 0.05): blocked by the account, spend_limit_exceeded
+Revoke (one admin intent): 0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89
+Pay after revoke: blocked (session key unknown)
+Product review: docs/ALTANA-REVIEW.md
+
+CELO SEPOLIA
+Altana wallet: 0xe17446C4bF00c53E961B1Cfbd3115f263282eecC
 Session grant (0.2 USDC/day until 9 Dec 16:39 UTC): 0x73c96261984575f81466a1e54f548dbc3c0787d259f6ca979801148d8a60827a
 Session payments: image 0xb2054fbc87ec566ca246ad77a4f479d8d4b18c6a3c75395b1631d3fd88344f4b, video 0xdbbf41065d182b840d6e127331e3144c912db345a290822edb6bd021800d34fc (self-paid: the brand and the creator are the same person)
 Spike, both register modes: grant 0xbda4bd15ce576efb1be162bb8c80a4f069de7ea28713253984c0570e6b5bf4a1, pay within cap 0x2769718c6365daea5359cc9cd8fdffd548e2ee0a094dcf82f1bb312e52cb8136, over-cap pay blocked (spend_limit_exceeded), off-allowlist calls blocked (call_not_permitted), revoke 0x26c1799b6a4654815d31054d1ce9420c9bc84c48c8f414cc8b7e1597305baa31, pay after revoke blocked. Details: docs/ALTANA-SPIKE.md.
-Celo mainnet: not run yet.
 ```
 
 ## Agent wallet
@@ -112,7 +129,7 @@ identity was registered from it, and it sends every `settleDirect`.
 faceprint-service on the ERC-8004 identity registry
 `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`
 ([register tx](https://celo.blockscout.com/tx/0x971d2e3793d7aecf7d9cad3c395cd4da3e2fc9900cec1e6fe324199ab647f261)).
-The brand agent has an ERC-8004 identity on Sepolia only (#1231).
+The brand agent is ERC-8004 **#10303** on mainnet, owned by the account holder, with the Altana wallet as its agentWallet ([register tx](https://celo.blockscout.com/tx/0x5a36bc49de0ae4da2b1932ef4e040e10f61e2e84e951e732d73e8445c2028406)). If Loops takes only one ID, give 10302: the service, whose wallet is the agent wallet above.
 
 ## Self Agent ID (mainnet agentId)
 
@@ -139,6 +156,7 @@ celo_ec48d82b2245
 | FaceprintRegistry | [0xdd89ee7a92155fcde9a28b10f592f046ed1b4773](https://celo.blockscout.com/address/0xdd89ee7a92155fcde9a28b10f592f046ed1b4773) |
 | faceprint-service (ERC-8004 #10302, x402 PayTo, settles) | [0x245CC5c35388842454faf172172b2b4031Aa9A56](https://celo.blockscout.com/address/0x245CC5c35388842454faf172172b2b4031Aa9A56) |
 | Brand agent, Self #269 (signs requests, pays x402 `exact`) | [0x8d6D833d838875629b8668Afbc4116cC046Be602](https://celo.blockscout.com/address/0x8d6D833d838875629b8668Afbc4116cC046Be602) |
+| Brand agent ERC-8004 #10303: its Altana wallet (agentWallet; pays escrow from the session) | [0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB](https://celo.blockscout.com/address/0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB) |
 | Second agent of the same person, Self #284 | [0xCc828672b63fD30783F47Cfa67bBcbe8095a10FD](https://celo.blockscout.com/address/0xCc828672b63fD30783F47Cfa67bBcbe8095a10FD) |
 | Self Agent ID registry | [0xaC3DF9ABf80d0F5c020C06B04Cced27763355944](https://celo.blockscout.com/address/0xaC3DF9ABf80d0F5c020C06B04Cced27763355944) |
 | Payment token, USDT | [0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e](https://celo.blockscout.com/address/0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e) |
@@ -174,6 +192,17 @@ Likeness, the same idea, exists on other chains. Faceprint is its Celo build and
 | Service approves the registry for `settleDirect` | [0x1582…97df](https://celo.blockscout.com/tx/0x1582f5518e7c139117bb65d45760ad3e997a5af1afa1ff8f501e79098ae697df) |
 | x402 `exact` image: facilitator payment, 0.02 USDT (untagged: the facilitator adds no tag) | [0x6891…933b](https://celo.blockscout.com/tx/0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b) |
 | `settleDirect`: receipt #1, real image, **self-paid** | [0xe171…e245](https://celo.blockscout.com/tx/0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245) |
+| brand-agent ERC-8004 `register` → #10303 | [0x5a36…8406](https://celo.blockscout.com/tx/0x5a36bc49de0ae4da2b1932ef4e040e10f61e2e84e951e732d73e8445c2028406) |
+| brand-agent `setAgentURI` (cross-link Self #269) | [0xe662…1982](https://celo.blockscout.com/tx/0xe6626daf1b9dfedaccd5cd41986b0659b51d14db04ac02f5f2587409680b1982) |
+| 15 CELO + 0.04 USDT to the Altana wallet | [0xfed0…2ab2](https://celo.blockscout.com/tx/0xfed06a98b74883c5c65c46033aeab43aa2817091850604707b4e39cbd6ed2ab2), [0x51bc…967a](https://celo.blockscout.com/tx/0x51bcddcf2a95925686230f4e2aa9219152761c12a8a0e038ae856f078c41967a) |
+| Altana session grant (untagged: Altana admin intent) | [0xd945…40c9](https://celo.blockscout.com/tx/0xd945f4b03ae4e03adb03c37ae9f68effc627e08a47d73f0f032d935b7f2240c9) |
+| `setAgentWallet(#10303 → Altana wallet)` | [0x0172…ec84](https://celo.blockscout.com/tx/0x01729e9b4cf07240703187cce094a4157214843a1069a709e8a628c36a4eec84) |
+| Altana session pay 0.02 USDT (tag `altana,celo_ec48d82b2245`) | [0xd5ef…b29a](https://celo.blockscout.com/tx/0xd5ef76e87ca8a81f304c943652b9ef6905ce710ed28092adb0d540974391b29a) |
+| `settle`: receipt #2, real image, **self-paid** | [0x42cd…6908](https://celo.blockscout.com/tx/0x42cdf9df5eb1eb492ddc93ac6104fa4158b9f7af03c6b148b597383add9f6908) |
+| 0.04 USDT top-up so the video meets the cap | [0x9e70…ec4d](https://celo.blockscout.com/tx/0x9e707b77c54e0795e72f2b9cc31e9004c21592264c39ea3c94adf3965b85ec4d) |
+| 0.06 video pay: blocked, `spend_limit_exceeded` | no transaction |
+| Altana session revoke (untagged: Altana admin intent) | [0x6fc4…3f89](https://celo.blockscout.com/tx/0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89) |
+| Pay after revoke: blocked, key unknown | no transaction |
 
 Self Agent ID registrations (Self relayer): #269 and #284, both under the account
 holder `0x6834…10f2`.
@@ -186,7 +215,7 @@ holder `0x6834…10f2`.
 - **Payout wallet on Celo** (*you*).
 - **Founder and/or project handles on X** (*you*).
 - **Follow @Celo and @CeloDevs on X** (*you*).
-- **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today the one mainnet render is self-paid (the creator's own brand agent); say so unless an independent user has paid.
+- **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today both mainnet renders are self-paid (the creator's own brand agent; one x402 exact, one Altana session); say so unless an independent user has paid.
 - **Region** (optional, *you*).
 - **Logo, walkthrough video URL, demo URL, screenshots** (*you*). Screenshots are in `docs/screenshots/` (landing.png, brand-tab.png, verify-mainnet.png: the mainnet receipt). There is no hosted demo yet.
 - **Public X post** (required for the Self track): a post from a team member with what you built, a demo clip and the repo link, tagging @selfxyz and @Celo.

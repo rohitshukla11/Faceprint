@@ -142,12 +142,14 @@ if (mode === "set-wallet") {
     const current = await client.readContract({ address: net.erc8004.identity, abi: identityRegistryAbi, functionName: "getAgentWallet", args: [BigInt(id)] });
     console.log(JSON.stringify({ agent: a.id, mode, agentId: id, owner, current, newWallet: walletAccount.address, signer: ALTANA_WALLET_KEY_VAR }));
     if (current.toLowerCase() === walletAccount.address.toLowerCase()) { console.log("  already set"); continue; }
-    if (!send) continue;
     const deadline = BigInt(Math.floor(Date.now() / 1000) + 240);
     const signature = await walletAccount.signTypedData({
       domain: agentWalletDomain(net.chainId, net.erc8004.identity), types: agentWalletTypes, primaryType: "AgentWalletSet",
       message: { agentId: BigInt(id), newWallet: walletAccount.address, owner, deadline },
     });
+    const gas = await client.estimateGas({ account: owner, to: net.erc8004.identity, data: tagData(encodeFunctionData({ abi: identityRegistryAbi, functionName: "setAgentWallet", args: [BigInt(id), walletAccount.address, deadline, signature] })) });
+    console.log(JSON.stringify({ estimatedGas: gas.toString(), celoAtMaxFee: formatEther(gas * fees.maxFeePerGas!) }));
+    if (!send) continue;
     const hash = await writeTagged(walletFromEnv(a.keyVar, name), {
       address: net.erc8004.identity, abi: identityRegistryAbi, functionName: "setAgentWallet", args: [BigInt(id), walletAccount.address, deadline, signature],
     });

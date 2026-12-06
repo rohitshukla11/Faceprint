@@ -14,7 +14,10 @@ There is one user account type: the same wallet can license its own face
 > CLI, dashboard and Sepolia demo implemented (synthetic faces only). On Celo
 > mainnet: FaceprintRegistry `0xdd89ee7a92155fcde9a28b10f592f046ed1b4773`,
 > faceprint-service is ERC-8004 agent #10302, and one real image was paid with
-> x402 `exact` and settled to the creator (self-paid; [docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
+> x402 `exact` and settled to the creator. The brand agent (ERC-8004 #10303, Self
+> #269) also paid for one image from an Altana session (0.05 USDT/day cap):
+> the over-cap video was blocked, and the session was revoked. Both mainnet
+> renders are self-paid ([docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
 
 ## Layout
 

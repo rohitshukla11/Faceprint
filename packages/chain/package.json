@@ -29,7 +29,8 @@
     "verify:tx": "tsx scripts/verify-tx.ts",
     "seed:creators": "tsx scripts/seed-creators.ts",
     "fund:mainnet": "tsx scripts/fund-mainnet.ts",
-    "swap:mainnet": "tsx scripts/swap-mainnet.ts"
+    "swap:mainnet": "tsx scripts/swap-mainnet.ts",
+    "altana:mainnet": "tsx scripts/altana-mainnet.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.2.0",

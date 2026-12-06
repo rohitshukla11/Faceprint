@@ -61,3 +61,35 @@ on-chain `selfPaid` flag is false because it only compares the payer address
 
 `verify:tx`: licence, funding, approve and `settleDirect` succeeded and carry
 `celo_ec48d82b2245`; the facilitator's payment succeeded with no tag.
+
+## Altana track: brand agent pays from an Altana session, 6 Dec 2026
+
+The account holder is both the brand and the creator, so the paid render is
+**self-paid**. Scripts: `agents:register`, `altana:mainnet`, `grant:session`, and
+the agent CLI `render` (escrow path). Every send was quoted first.
+
+| Step | From | Transaction / result |
+|---|---|---|
+| a. brand-agent registers on the canonical ERC-8004 registry → **agent #10303**, owner = the account holder | user `0x6834…10f2` | [0x5a36…8406](https://celo.blockscout.com/tx/0x5a36bc49de0ae4da2b1932ef4e040e10f61e2e84e951e732d73e8445c2028406) |
+| a. `setAgentURI`: cross-links ERC-8004 #10303 and Self #269 | user | [0xe662…1982](https://celo.blockscout.com/tx/0xe6626daf1b9dfedaccd5cd41986b0659b51d14db04ac02f5f2587409680b1982) |
+| b. 15 CELO to the Altana wallet `0x805e…ceeB` | user | [0xfed0…2ab2](https://celo.blockscout.com/tx/0xfed06a98b74883c5c65c46033aeab43aa2817091850604707b4e39cbd6ed2ab2) |
+| b. 0.04 USDT to the Altana wallet | user | [0x51bc…967a](https://celo.blockscout.com/tx/0x51bcddcf2a95925686230f4e2aa9219152761c12a8a0e038ae856f078c41967a) |
+| c. Grant the session (`register:false`). Allowlist: `USDT.approve` + `FaceprintRegistry.pay`. Cap 0.05 USDT/day, relay-fee cap 2 CELO/day, expires after 24 h (7 Dec 19:07 UTC). Wallet charged 10.815 CELO (registration + relay fee) | Altana relay | [0xd945…40c9](https://celo.blockscout.com/tx/0xd945f4b03ae4e03adb03c37ae9f68effc627e08a47d73f0f032d935b7f2240c9) (**untagged**: Altana admin intents carry no tag) |
+| d. `setAgentWallet(#10303 → Altana wallet)`, signed by the wallet | user | [0x0172…ec84](https://celo.blockscout.com/tx/0x01729e9b4cf07240703187cce094a4157214843a1069a709e8a628c36a4eec84) |
+| e. Image under licence #1: the session key pays 0.02 USDT into escrow (`approve` + `pay`, `JobPaid`); relay fee 0.125 CELO | Altana relay | [0xd5ef…b29a](https://celo.blockscout.com/tx/0xd5ef76e87ca8a81f304c943652b9ef6905ce710ed28092adb0d540974391b29a), tag `altana,celo_ec48d82b2245` |
+| e. Real image (gemini-2.5-flash-image, $0.0388); service `settle` → `RenderSettled` receipt #2, label **self-paid** | service | [0x42cd…6908](https://celo.blockscout.com/tx/0x42cdf9df5eb1eb492ddc93ac6104fa4158b9f7af03c6b148b597383add9f6908) |
+| Top-up, 0.04 USDT, so step f meets the session cap rather than the wallet balance (approved separately) | user | [0x9e70…ec4d](https://celo.blockscout.com/tx/0x9e707b77c54e0795e72f2b9cc31e9004c21592264c39ea3c94adf3965b85ec4d) |
+| f. Video request, 0.06 USDT (0.02 + 0.06 > 0.05) | — | **blocked by the account**: `spend_limit_exceeded`, "This session key's spending limit does not cover this in USD₮." No transaction, no render |
+| g. Revoke the session, one admin intent; relay fee 0.076 CELO | Altana relay | [0x6fc4…3f89](https://celo.blockscout.com/tx/0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89) (untagged) |
+| g. Image request after the revoke | — | **blocked**: "Key hash 0x8e3c…f648 is unknown". No transaction |
+
+**`verify:tx`:**
+- Every transaction above succeeded.
+- Those Faceprint sent carry `celo_ec48d82b2245`.
+- The session pay carries Altana's `altana,celo_ec48d82b2245`.
+- The grant and the revoke carry no tag (see [ALTANA-REVIEW.md](ALTANA-REVIEW.md), note 3).
+
+**Balances after the run:**
+- The account sent 15.228 CELO (15 of it to the Altana wallet) and 0.08 USDT.
+- The Altana wallet spent 11.016 CELO and keeps 3.98 CELO and 0.06 USDT.
+- Licence #1 is still active.

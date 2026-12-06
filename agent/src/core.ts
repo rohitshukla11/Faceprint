@@ -131,7 +131,7 @@ export async function runRender(a: CoreArgs): Promise<CoreResult> {
   emit({ step: "quote", state: "ok", detail: `402: escrow job ${jobId.slice(0, 10)}… ${amount} atomic, pay by ${new Date(expiresAt * 1000).toISOString().slice(11, 19)} UTC`, data: { scheme: ESCROW_SCHEME, amount: escrow.amount, jobId } });
 
   // pay from the account's Altana wallet with the agent's session key (allowlist + daily cap enforced on-chain)
-  emit({ step: "pay", state: "running", detail: `Altana session pays from ${a.pay.session.walletAddress}: USDC.approve + registry.pay` });
+  emit({ step: "pay", state: "running", detail: `Altana session pays from ${a.pay.session.walletAddress}: token.approve + registry.pay` });
   const calls = [
     { to: escrow.asset as Address, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [registry, amount] }) },
     { to: registry, data: encodeFunctionData({ abi: faceprintRegistryAbi, functionName: "pay", args: [BigInt(licenceId), jobId, amount, format] }) },
