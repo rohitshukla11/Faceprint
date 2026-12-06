@@ -1,6 +1,5 @@
 # pnpm quota:demo, Celo Sepolia, 2026-12-06 18:47 UTC
 # service: QUOTA_PER_HUMAN_PER_DAY=2, fresh DATA_DIR; Self agents #269 (A) and #284 (B) on Celo mainnet, same human 0x6834…10f2
-$ tsx scripts/quota-demo.ts -- --licence=4 --url=http://localhost:8403
 Per-human limit: same person, two Self agents. Service http://localhost:8403, licence #4
 
 agent A (brand-agent) #1     → 200 rendered by Self agent #269, paid 0.01 USDC (facilitator tx 0x940405abe3f46e9388a0b43d086001b2ab44c623a23b7c6e9120c11cfaec770b)

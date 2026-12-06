@@ -31,5 +31,39 @@
       "self": true,
       "tagVerified": true
     }
+  },
+  "licences": [
+    {
+      "id": "1",
+      "registry": "0xdd89ee7a92155fcde9a28b10f592f046ed1b4773",
+      "creator": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "as": "user",
+      "priceAtomic": "20000",
+      "cap": 10,
+      "formats": 7,
+      "expiry": "1799174872",
+      "tx": "0x392ba8298a9a44bc039e67e888db3636449ce794e5cd62ff3dccdfd01b68d5ab",
+      "synthetic": false,
+      "note": "the account holder's own face, with consent"
+    }
+  ],
+  "exactRender": {
+    "fund": {
+      "tx": "0x84789bc573a8237559253e556e9ec73ad223f906b4a7049d514de9ecca4af53e",
+      "to": "0x8d6D833d838875629b8668Afbc4116cC046Be602",
+      "usdt": "0.02"
+    },
+    "photo": {
+      "licenceId": "1",
+      "at": "2026-12-06T18:48:27.602Z"
+    },
+    "render": {
+      "startedAt": "2026-12-06T18:48:35.012Z",
+      "status": 502,
+      "body": {
+        "error": "render_failed",
+        "reason": "gemini 400: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"API key not valid. Please pass a valid API key.\",\n    \"status\": \"INVALID_ARGUMENT\",\n    \"details\": [\n      {\n        \"@type\": \"type.googleap"
+      }
+    }
   }
 }

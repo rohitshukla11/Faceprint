@@ -32,3 +32,19 @@ pools and CoinGecko all agreed), so 2 CELO bought 0.096859 USDT (fee tier
 
 Scripts: `fund:mainnet`, `deploy:registry`, `agents:register`, `swap:mainnet`
 (each a dry run unless `FACEPRINT_MAINNET=confirm … --send`).
+
+## Self track: one image paid with x402 `exact`, 6 Dec 2026
+
+Script: `pnpm exact:mainnet` (plan by default; each step recorded in
+`deployments/mainnet.json` → `exactRender` and never sent twice). The creator is
+the account holder, licensing their own face with their signed consent, and the
+brand agent (Self #269) belongs to the same person, so the receipt is labelled
+**self-paid**.
+
+| Step | From | Transaction |
+|---|---|---|
+| Licence #1 on the account holder's own face: 0.02 USDT per image, cap 10, 30 days, video ×3, do-not list alcohol / claims / politics | user `0x6834…10f2` | [0x392b…d5ab](https://celo.blockscout.com/tx/0x392ba8298a9a44bc039e67e888db3636449ce794e5cd62ff3dccdfd01b68d5ab) |
+| 0.02 USDT to the brand agent's Self key `0x8d6D…e602` (Self #269; the x402 payer) | user | [0x8478…f53e](https://celo.blockscout.com/tx/0x84789bc573a8237559253e556e9ec73ad223f906b4a7049d514de9ecca4af53e) |
+| Service approves the registry to forward USDT (`settleDirect`), once | service `0x245C…9A56` | [0x1582…97df](https://celo.blockscout.com/tx/0x1582f5518e7c139117bb65d45760ad3e997a5af1afa1ff8f501e79098ae697df) |
+| Reference photo uploaded with a consent signed by the creator's wallet | — | no transaction |
+| Render: Self check passed, 402 issued, EIP-3009 authorization signed | — | **stopped**: Gemini refused the API key (502 `render_failed`) before the payment was settled, so no USDT moved. Pending a valid key. |
