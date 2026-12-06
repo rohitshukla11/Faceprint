@@ -93,7 +93,7 @@ counter) shows 0.08 of 0.2. Trust the account: quotes for 0.06 pass, 0.08 is ref
 
 | UTC day | Spent | Left | What shows the block on camera |
 |---|---|---|---|
-| 6 Dec (until 05:30 IST on 7 Dec) | 0.14 (0.06 earlier, then the 0.02 + 0.06 proof run) | **0.06** | One video on #10 (0.06) goes through; the next request, even a 0.02 image, fails at **pay** with `spend_limit_exceeded`. Or ask for two videos: the second is blocked. |
+| 6 Dec (until 05:30 IST on 7 Dec) | 0.16 (0.06 earlier, the 0.02 + 0.06 proof run, then receipt #10's 0.02 image) | **0.04** | A video on #10 (0.06) is already blocked at **pay** with `spend_limit_exceeded`; two more images fit, then any request is blocked. |
 | 7, 8 and 9 Dec | 0 | 0.2 a day | At 0.02 per image and 0.06 per video on #10: e.g. 7 images + 1 video = 0.20; anything more that day is blocked. |
 
 The full set of 10 images and 5 videos on #10 costs 0.50 USDC, so it spans three
