@@ -13,8 +13,23 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import type { Store } from "./store.js";
 
+/** what a store holds: rendered videos (MP4) or rendered images (PNG/JPEG/WebP), same private-link scheme */
+export type MediaKind = "videos" | "images";
+
+/** content type from the first bytes (images are stored exactly as the model returned them) */
+export function sniffMime(b: Uint8Array): string {
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return "image/webp";
+  if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return "video/mp4";
+  const head = Buffer.from(b.subarray(0, 64)).toString("utf8").trimStart();
+  if (head.startsWith("<svg") || head.startsWith("<?xml")) return "image/svg+xml"; // the mock renderer
+  return "application/octet-stream";
+}
+
 export interface VideoStore {
   readonly kind: "local" | "r2";
+  readonly holds: MediaKind;
   put(licenceId: bigint, renderHash: string, bytes: Uint8Array): Promise<void>;
   /** a private, short-lived URL for one video */
   url(licenceId: bigint, renderHash: string, ttlSeconds?: number): Promise<string>;
@@ -31,30 +46,31 @@ const norm = (h: string) => {
 };
 
 abstract class IndexedStore {
-  constructor(protected readonly store: Store) {}
-  async list(licenceId: bigint) { return (await this.store.get<string[]>(`videos:${licenceId}`)) ?? []; }
+  constructor(protected readonly store: Store, readonly holds: MediaKind) {}
+  async list(licenceId: bigint) { return (await this.store.get<string[]>(`${this.holds}:${licenceId}`)) ?? []; }
   protected async index(licenceId: bigint, hash: string) {
     const l = await this.list(licenceId);
-    if (!l.includes(hash)) await this.store.set(`videos:${licenceId}`, [...l, hash]);
+    if (!l.includes(hash)) await this.store.set(`${this.holds}:${licenceId}`, [...l, hash]);
   }
   protected async unindex(licenceId: bigint) {
     const l = await this.list(licenceId);
-    await this.store.del(`videos:${licenceId}`);
-    await this.store.incrBy(`videos:epoch:${licenceId}`, 1);
-    if (l.length) await this.store.log("purges", { licenceId: licenceId.toString(), reason: "videos deleted with the licence's media", videos: l, at: new Date().toISOString() });
+    await this.store.del(`${this.holds}:${licenceId}`);
+    await this.store.incrBy(`${this.holds}:epoch:${licenceId}`, 1);
+    if (l.length) await this.store.log("purges", { licenceId: licenceId.toString(), reason: `${this.holds} deleted with the licence's media`, [this.holds]: l, at: new Date().toISOString() });
     return l;
   }
+  protected get ext() { return this.holds === "videos" ? ".mp4" : ".img"; }
 }
 
 export class LocalVideoStore extends IndexedStore implements VideoStore {
   readonly kind = "local" as const;
   private readonly key: Buffer;
-  constructor(private readonly dir: string, secret: string, store: Store, private readonly publicUrl: string) {
-    super(store);
-    this.key = createHash("sha256").update(`video-link:${secret}`).digest();
+  constructor(private readonly dir: string, secret: string, store: Store, private readonly publicUrl: string, holds: MediaKind = "videos") {
+    super(store, holds);
+    this.key = createHash("sha256").update(`${holds === "videos" ? "video" : "image"}-link:${secret}`).digest();
     mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
-  private file(licenceId: bigint, hash: string) { return join(this.dir, licenceId.toString(), `${hash.slice(2)}.mp4`); }
+  private file(licenceId: bigint, hash: string) { return join(this.dir, licenceId.toString(), `${hash.slice(2)}${this.ext}`); }
 
   async put(licenceId: bigint, renderHash: string, bytes: Uint8Array) {
     const h = norm(renderHash);
@@ -65,9 +81,9 @@ export class LocalVideoStore extends IndexedStore implements VideoStore {
 
   async url(licenceId: bigint, renderHash: string, ttlSeconds = 300) {
     const h = norm(renderHash);
-    const epoch = (await this.store.get<number>(`videos:epoch:${licenceId}`)) ?? 0;
+    const epoch = (await this.store.get<number>(`${this.holds}:epoch:${licenceId}`)) ?? 0;
     const body = Buffer.from(JSON.stringify({ l: licenceId.toString(), h, e: epoch, x: Math.floor(Date.now() / 1000) + ttlSeconds })).toString("base64url");
-    return `${this.publicUrl}/video/${body}.${createHmac("sha256", this.key).update(body).digest("base64url")}`;
+    return `${this.publicUrl}/${this.holds === "videos" ? "video" : "image"}/${body}.${createHmac("sha256", this.key).update(body).digest("base64url")}`;
   }
 
   /** Bytes for a link token, or undefined if the link is forged, expired or purged. */
@@ -79,7 +95,7 @@ export class LocalVideoStore extends IndexedStore implements VideoStore {
     if (got.length !== want.length || !timingSafeEqual(got, want)) return undefined;
     const p = JSON.parse(Buffer.from(body, "base64url").toString()) as { l: string; h: string; e: number; x: number };
     if (p.x < Date.now() / 1000) return undefined;
-    if (p.e !== ((await this.store.get<number>(`videos:epoch:${p.l}`)) ?? 0)) return undefined;
+    if (p.e !== ((await this.store.get<number>(`${this.holds}:epoch:${p.l}`)) ?? 0)) return undefined;
     const f = this.file(BigInt(p.l), p.h);
     return existsSync(f) ? new Uint8Array(readFileSync(f)) : undefined;
   }
@@ -117,19 +133,19 @@ export function presignS3(cfg: R2Config, method: "GET" | "PUT" | "DELETE", key: 
 
 export class R2VideoStore extends IndexedStore implements VideoStore {
   readonly kind = "r2" as const;
-  constructor(private readonly cfg: R2Config, store: Store, private readonly fetchImpl: typeof fetch = fetch) { super(store); }
-  private key(licenceId: bigint, h: string) { return `videos/${licenceId}/${h.slice(2)}.mp4`; }
+  constructor(private readonly cfg: R2Config, store: Store, private readonly fetchImpl: typeof fetch = fetch, holds: MediaKind = "videos") { super(store, holds); }
+  private key(licenceId: bigint, h: string) { return `${this.holds}/${licenceId}/${h.slice(2)}${this.ext}`; }
 
   async put(licenceId: bigint, renderHash: string, bytes: Uint8Array) {
     const h = norm(renderHash);
-    const r = await this.fetchImpl(presignS3(this.cfg, "PUT", this.key(licenceId, h), 300), { method: "PUT", body: Buffer.from(bytes), headers: { "content-type": "video/mp4" } });
+    const r = await this.fetchImpl(presignS3(this.cfg, "PUT", this.key(licenceId, h), 300), { method: "PUT", body: Buffer.from(bytes), headers: { "content-type": sniffMime(bytes) } });
     if (!r.ok) throw new Error(`R2 upload failed: HTTP ${r.status}`);
     await this.index(licenceId, h);
   }
 
   async url(licenceId: bigint, renderHash: string, ttlSeconds = 300) {
     const h = norm(renderHash);
-    if (!(await this.list(licenceId)).includes(h)) throw new Error("no such video for this licence");
+    if (!(await this.list(licenceId)).includes(h)) throw new Error(`no such ${this.holds === "videos" ? "video" : "image"} for this licence`);
     return presignS3(this.cfg, "GET", this.key(licenceId, h), ttlSeconds);
   }
 
@@ -143,11 +159,12 @@ export class R2VideoStore extends IndexedStore implements VideoStore {
   }
 }
 
-export function videoStoreFromEnv(env: Record<string, string | undefined>, store: Store, o: { dataDir: string; secret: string; publicUrl: string }): VideoStore {
+export function videoStoreFromEnv(env: Record<string, string | undefined>, store: Store, o: { dataDir: string; secret: string; publicUrl: string }, holds: MediaKind = "videos"): VideoStore {
   if (env.VIDEO_STORE === "r2") {
     const cfg = { accountId: env.R2_ACCOUNT_ID, bucket: env.R2_BUCKET, accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY };
     if (!cfg.accountId || !cfg.bucket || !cfg.accessKeyId || !cfg.secretAccessKey) throw new Error("VIDEO_STORE=r2 needs R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY");
-    return new R2VideoStore(cfg as R2Config, store);
+    return new R2VideoStore(cfg as R2Config, store, fetch, holds);
   }
-  return new LocalVideoStore(env.VIDEO_DIR ?? join(o.dataDir, "videos"), o.secret, store, o.publicUrl);
+  const dir = holds === "videos" ? env.VIDEO_DIR ?? join(o.dataDir, "videos") : join(o.dataDir, "images");
+  return new LocalVideoStore(dir, o.secret, store, o.publicUrl, holds);
 }

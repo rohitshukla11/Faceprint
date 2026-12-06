@@ -40,7 +40,7 @@ import { mountBrand, type BrandDeps } from "./brand.js";
 import {
   PREVIEW_LABEL, VIDEO_LABEL, VIDEO_SECONDS, VideoCapError, VideoRefusedError, motionPreview, type VideoBudget, type VideoGenerator, type VideoOutput,
 } from "./video.js";
-import { LocalVideoStore, type VideoStore } from "./videoStore.js";
+import { LocalVideoStore, sniffMime, type VideoStore } from "./videoStore.js";
 import type { RefundQueue } from "./refunds.js";
 
 export interface VideoDeps {
@@ -48,6 +48,8 @@ export interface VideoDeps {
   budget: VideoBudget;
   store: VideoStore;
   refunds: RefundQueue;
+  /** rendered images, kept privately so receipts can show them (deleted on revoke like videos) */
+  images?: VideoStore;
 }
 
 /** A motion preview waiting for its (image-price) payment after the video model refused. */
@@ -86,7 +88,7 @@ export interface Deps {
   /** how often POST /media/:id/revoked re-reads a licence the RPC does not yet show as revoked (default 6) */
   revokeRetries?: number;
   /** managed brand agents, creator views, verify, anon demo (needs auth) */
-  brand?: Omit<BrandDeps, "app" | "config" | "store" | "auth" | "selfFetch" | "media" | "videos">;
+  brand?: Omit<BrandDeps, "app" | "config" | "store" | "auth" | "selfFetch" | "media" | "videos" | "images">;
   /** dashboard origins allowed by CORS (default http://localhost:3000) */
   webOrigins?: string[];
   /** video renders (off when absent) */
@@ -152,7 +154,7 @@ export function createApp(deps: Deps) {
   if (deps.media && deps.auth) mountMedia(app, { config, chain, store, media: deps.media, auth: deps.auth, now, revokeRetries: deps.revokeRetries });
 
   if (deps.brand && deps.auth)
-    mountBrand({ ...deps.brand, app, config, store, auth: deps.auth, media: deps.media, videos: deps.video?.store, selfFetch: (url, init) => Promise.resolve(app.fetch(new Request(url, init))) });
+    mountBrand({ ...deps.brand, app, config, store, auth: deps.auth, media: deps.media, videos: deps.video?.store, images: deps.video?.images, selfFetch: (url, init) => Promise.resolve(app.fetch(new Request(url, init))) });
 
   app.get("/health", (c) => c.json({ ok: true, chain: config.chain, registry: config.registry, service: chain.serviceAddress, renderer: renderer.name }));
 
@@ -358,6 +360,9 @@ export function createApp(deps: Deps) {
       }
     }
     renderHashBox.value = keccak256(video ? video.bytes : image.bytes);
+    // keep the image (the render, or the video's first frame under the video's renderHash) for the receipts; a storage
+    // failure doesn't fail a paid render: the image is in this response either way
+    await deps.video?.images?.put(licenceId, renderHashBox.value, image.bytes).catch((e: Error) => console.log(`image not stored: ${e.message}`));
     if (video) {
       try {
         await deps.video!.store.put(licenceId, renderHashBox.value, video.bytes);
@@ -409,6 +414,17 @@ export function createApp(deps: Deps) {
   });
 
   // local video store: private short-lived links (R2 serves its own presigned URLs)
+  app.get("/image/:token", async (c) => {
+    const s = deps.video?.images;
+    if (!(s instanceof LocalVideoStore)) return c.json({ error: "not_found" }, 404);
+    const bytes = await s.resolve(c.req.param("token"));
+    if (!bytes) return c.json({ error: "not_found", reason: "link expired, forged, or the licence was revoked" }, 404);
+    return c.body(Buffer.from(bytes), 200, {
+      "content-type": sniffMime(bytes), "cache-control": "no-store", "content-length": String(bytes.length),
+      "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    });
+  });
+
   app.get("/video/:token", async (c) => {
     const vs = deps.video?.store;
     if (!(vs instanceof LocalVideoStore)) return c.json({ error: "not_found" }, 404);

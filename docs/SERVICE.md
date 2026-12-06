@@ -95,8 +95,12 @@ before quoting, and stops at the cap.
   Its free tier is 10 GB-month, 1M writes and 10M reads a month, with no egress
   fee. Every upload, read and delete uses a SigV4 presigned URL; read links last
   5 minutes.
-- **On revoke:** the licence's videos are deleted with its reference photos, and
-  their links stop working.
+- **Rendered images** are kept the same way (`DATA_DIR/images`, `GET /image/:token`,
+  or `images/` in the R2 bucket), byte for byte as the model returned them, so the
+  brand's receipts can show them. For a video, its first frame is kept under the
+  video's renderHash and used as the poster.
+- **On revoke:** the licence's videos and rendered images are deleted with its
+  reference photos, and their links stop working.
 
 **Real calls.** Only with `VIDEO_REAL=1` and `GEMINI_API_KEY`; otherwise a local
 ffmpeg stand-in (`mock-video`) is used. The list price is $12 per 1M output

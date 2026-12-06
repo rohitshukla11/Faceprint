@@ -450,3 +450,7 @@ h2 .av-img { display: inline-block; }
 .lvideo .vlabel { position: absolute; top: 10px; right: 10px; pointer-events: none; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600; background: rgba(18, 19, 22, .82); color: #dcf37b; }
 .lvideo .vlabel.preview { color: #fbbf24; }
 .tile .lvideo { width: min(100%, 236px); margin: 4px auto; }
+.limage { position: relative; width: 100%; border-radius: 16px; overflow: hidden; background: #121316; display: flex; justify-content: center; }
+.limage img { display: block; max-width: 100%; max-height: 520px; object-fit: contain; }
+.limage .vlabel { position: absolute; top: 10px; right: 10px; pointer-events: none; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600; background: rgba(18, 19, 22, .82); color: #dcf37b; }
+.tile .limage img { max-height: 420px; }

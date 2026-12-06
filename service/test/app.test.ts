@@ -326,7 +326,7 @@ describe("video renders (Omni mocked)", () => {
   const RUN = "9:16 ad: the creator running along a riverside path at sunrise, motion, bright morning light, tagline 'Run your city'";
   let omniCalls: { url: string; body: any }[];
   let omniReply: (signal: AbortSignal) => Promise<Response>;
-  let vstore: LocalVideoStore, refunds: RefundQueue, budget: VideoBudget, now: number;
+  let vstore: LocalVideoStore, istore: LocalVideoStore, refunds: RefundQueue, budget: VideoBudget, now: number;
 
   const omniFetch = (async (url: string, init?: RequestInit) => {
     omniCalls.push({ url, body: JSON.parse(String(init?.body)) });
@@ -340,7 +340,7 @@ describe("video renders (Omni mocked)", () => {
 
   const vapp = (timeoutMs = 2000) => createApp({
     config, chain, verifier, renderer, store, facilitator,
-    video: { generator: new OmniVideo("test-key", "gemini-omni-1.2-flash", OMNI_PRICING, omniFetch, timeoutMs), budget, store: vstore, refunds },
+    video: { generator: new OmniVideo("test-key", "gemini-omni-1.2-flash", OMNI_PRICING, omniFetch, timeoutMs), budget, store: vstore, refunds, images: istore },
   });
   const vbody = (o: Record<string, unknown> = {}) => JSON.stringify({ licenceId: 1, format: "9:16", prompt: RUN, media: "video", ...o });
   const vpost = (b = vbody(), headers: Record<string, string> = {}, timeoutMs?: number) =>
@@ -353,6 +353,7 @@ describe("video renders (Omni mocked)", () => {
     omniReply = okReply;
     now = Date.now();
     vstore = new LocalVideoStore(join(dir, "videos"), "secret", store, "http://test");
+    istore = new LocalVideoStore(join(dir, "images"), "secret", store, "http://test", "images");
     refunds = new RefundQueue(store, chain, () => now);
     budget = new VideoBudget(store);
   });
@@ -400,6 +401,26 @@ describe("video renders (Omni mocked)", () => {
     expect(v.headers.get("cache-control")).toBe("no-store");
     expect(new Uint8Array(await v.arrayBuffer())).toEqual(MP4);
     expect(await budget.spentToday()).toMatchObject({ videos: 1, videoUsdMicros: 278_016 });
+  });
+
+  it("image renders are kept for the receipts: private /image/ link, byte-identical, gone after revoke", async () => {
+    const body = vbody({ media: "image" });
+    const accepted = (await offers(await vpost(body)))[1]!;
+    chain.paid = { amount: BigInt(accepted.amount) };
+    const res = await vpost(body, { "payment-signature": escrowHeader(accepted) });
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(await istore.list(1n)).toEqual([j.receipt.renderHash.toLowerCase()]);
+    const url = await istore.url(1n, j.receipt.renderHash);
+    expect(new URL(url).pathname).toMatch(/^\/image\//);
+    const r = await vapp().request(new URL(url).pathname);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array(Buffer.from(j.image.base64, "base64")));
+    // a video link token is not an image link (separate keys)
+    expect((await vapp().request(new URL(url).pathname.replace("/image/", "/video/"))).status).toBe(404);
+    expect(await istore.purge(1n)).toBe(1);
+    expect((await vapp().request(new URL(url).pathname)).status).toBe(404);
   });
 
   it("refusal: nothing settled, escrow job refunded, a motion preview offered at the image price; paying it delivers a labelled MP4", async () => {

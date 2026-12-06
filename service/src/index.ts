@@ -106,12 +106,14 @@ if (process.env.VIDEO_REAL === "1") {
   console.log(`REAL VIDEO ON: ${(generator as OmniVideo).model}, max ${MAX_VIDEOS_PER_DAY} videos and $${MAX_GENERATION_USD_MICROS_PER_DAY / 1e6} total generation per UTC day`);
 }
 const videoStore = videoStoreFromEnv(process.env, store, { dataDir: config.dataDir, secret: process.env.MEDIA_ENCRYPTION_KEY ?? process.env.SERVICE_PRIVATE_KEY!, publicUrl: config.publicUrl });
+const imageStore = videoStoreFromEnv(process.env, store, { dataDir: config.dataDir, secret: process.env.MEDIA_ENCRYPTION_KEY ?? process.env.SERVICE_PRIVATE_KEY!, publicUrl: config.publicUrl }, "images");
 media?.onPurge((id) => videoStore.purge(id));
+media?.onPurge((id) => imageStore.purge(id));
 const refunds = new RefundQueue(store, chain);
 setInterval(() => {
   refunds.sweep().then((r) => r.forEach((x) => console.log(`refund ${x.jobId}: ${x.tx ?? x.dropped ?? x.error}`))).catch((e: Error) => console.log(`refund sweep: ${e.message}`));
 }, 60_000).unref();
-const video = { generator, budget: new VideoBudget(store), store: videoStore, refunds };
+const video = { generator, budget: new VideoBudget(store), store: videoStore, refunds, images: imageStore };
 console.log(`video: ${generator.name}, stored ${videoStore.kind}`);
 const webOrigins = (process.env.WEB_ORIGINS ?? "http://localhost:3000").split(",").map((x) => x.trim()).filter(Boolean);
 const app = createApp({ config, chain, verifier: new SelfVerifier(config.selfChain, selfPub as never), renderer, store, facilitator, media, auth, brand, webOrigins, video });

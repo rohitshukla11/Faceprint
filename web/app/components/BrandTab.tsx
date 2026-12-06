@@ -12,7 +12,7 @@ import { NET, REGISTRY, SERVICE_URL, addrUrl, fmtToken, short, txUrl } from "../
 import * as altana from "../lib/altana";
 import { registerIdentity, sendCelo, setAgentWallet, transferToken } from "../lib/tx";
 import { Steps, type Step } from "./Steps";
-import { LabelledVideo } from "./Media";
+import { LabelledImage, LabelledVideo } from "./Media";
 import { videoPrice } from "@faceprint/chain/dnl";
 import { licenceState, useCreators } from "../lib/creators";
 import { LicencePicker, licenceSummary, type Picked } from "./LicencePicker";
@@ -32,7 +32,7 @@ type Agent = {
 };
 type Receipt = {
   receiptId: string; licenceId: string; amount: string; format: string; label: string; txHash: string; renderHash: string; scheme: string; payer: string;
-  media?: string; contentLabel?: string; videoModel?: string; videoUrl?: string;
+  media?: string; contentLabel?: string; videoModel?: string; videoUrl?: string; imageUrl?: string;
 };
 type Brief = { licenceId: string; format: string; prompt: string; media?: "image" | "video" };
 type Run = (n: string, fn: () => Promise<void>) => Promise<void>;
@@ -76,15 +76,30 @@ export function BrandTab({ address, token }: { address: Address; token: string }
     setBusy(undefined);
   };
 
+  const lastRunKey = `faceprint:last-run:${address.toLowerCase()}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(lastRunKey) ?? "null") as { steps: Step[]; result: RenderResult } | null;
+      if (saved) { setSteps(saved.steps); setResult(saved.result); }
+    } catch { /* ignore a bad entry */ }
+  }, [lastRunKey]);
+
   const render = async (agent: Agent, body: Brief) => {
     setRendering(true); setSteps([]); setResult(undefined);
+    const got: Step[] = [];
+    let done: RenderResult | undefined;
     try {
       await sse(`/brand/agents/${agent.id}/render`, body, token, (ev, d) => {
-        if (ev === "step") setSteps((s) => [...s, d]);
-        if (ev === "done") setResult(d);
+        if (ev === "step") { got.push(d); setSteps((s) => [...s, d]); }
+        if (ev === "done") { done = d; setResult(d); }
       });
-    } catch (e) { setResult({ status: 0, body: { error: (e as Error).message } }); }
+    } catch (e) { done = { status: 0, body: { error: (e as Error).message } }; setResult(done); }
     setRendering(false);
+    // the last run survives a reload; the image bytes are left out (the receipt below has a private link to them)
+    try {
+      const slim = done && { ...done, body: done.body && { ...done.body, image: undefined, video: undefined } };
+      localStorage.setItem(lastRunKey, JSON.stringify({ steps: got, result: slim }));
+    } catch { /* storage full or off: the activity just won't survive a reload */ }
     void load(); void loadBal();
   };
 
@@ -165,7 +180,9 @@ export function BrandTab({ address, token }: { address: Address; token: string }
                 {receipts.map((r) => (
                   <article className="tile" key={r.receiptId}>
                     <div className="top"><b>Receipt #{r.receiptId}</b><span className={`status ${r.label === "self-paid" ? "amber" : "ok"}`}>{r.label}</span></div>
-                    {r.videoUrl && <LabelledVideo src={r.videoUrl} label={r.contentLabel} testId={`receipt-video-${r.receiptId}`} />}
+                    {r.videoUrl
+                      ? <LabelledVideo src={r.videoUrl} label={r.contentLabel} poster={r.imageUrl} testId={`receipt-video-${r.receiptId}`} />
+                      : r.imageUrl && <LabelledImage src={r.imageUrl} alt={`Render for receipt #${r.receiptId}, licence #${r.licenceId}`} testId={`receipt-image-${r.receiptId}`} />}
                     <span className="amt">{fmtToken(r.amount)}</span>
                     <dl className="facts">
                       <div><dt>Licence</dt><dd>#{r.licenceId}</dd></div>
@@ -183,7 +200,7 @@ export function BrandTab({ address, token }: { address: Address; token: string }
           </section>
           <AnonBot />
         </div>
-        <Activity steps={steps} result={result} busy={rendering} />
+        <Activity steps={steps} result={result} busy={rendering} receipts={receipts} />
       </div>
     </div>
   );
@@ -428,10 +445,14 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
   );
 }
 
-function Activity({ steps, result, busy }: { steps: Step[]; result?: RenderResult; busy: boolean }) {
+function Activity({ steps, result, busy, receipts }: { steps: Step[]; result?: RenderResult; busy: boolean; receipts?: Receipt[] }) {
   const rc = result?.body?.receipt;
-  const img = result?.body?.image;
-  const vid = result?.body?.video as { url: string; label: string } | undefined;
+  // after a reload the run comes from this browser's storage without its media: use the receipt's fresh private links
+  const fresh = rc && receipts?.find((r) => r.renderHash.toLowerCase() === String(rc.renderHash).toLowerCase());
+  const img = result?.body?.image as { mime: string; base64: string } | undefined;
+  const imgSrc = img ? `data:${img.mime};base64,${img.base64}` : fresh?.imageUrl;
+  const live = result?.body?.video as { url: string; label: string } | undefined;
+  const vid = live ?? (fresh?.videoUrl ? { url: fresh.videoUrl, label: fresh.contentLabel ?? "AI-generated · licensed likeness" } : undefined);
   const started = steps.length > 0 || !!result;
   return (
     <section className="inkpanel" aria-label="Agent activity">
@@ -447,8 +468,8 @@ function Activity({ steps, result, busy }: { steps: Step[]; result?: RenderResul
       {result && result.status !== 200 && <div className="errbox" data-testid="render-error">{result.body?.reason ?? result.body?.statement ?? result.body?.error ?? `status ${result.status}`}</div>}
       {rc && (
         <div className="stack" style={{ gap: 12 }} data-testid="render-result">
-          {vid ? <LabelledVideo src={vid.url} label={vid.label} testId="render-video" />
-            : img && <img className="render" src={`data:${img.mime};base64,${img.base64}`} alt="render (synthetic)" />}
+          {vid ? <LabelledVideo src={vid.url} label={vid.label} poster={fresh?.imageUrl} testId="render-video" />
+            : imgSrc && <LabelledImage src={imgSrc} alt={`Render under licence #${rc.licenceId}`} testId="render-image" />}
           <dl className="kv">
             <dt>Label</dt><dd><span className="status lime" data-testid="render-label">{rc.label}</span></dd>
             <dt>Amount</dt><dd>{fmtToken(rc.amount)}</dd>

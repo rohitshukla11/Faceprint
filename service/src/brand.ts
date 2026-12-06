@@ -119,6 +119,8 @@ export type BrandDeps = {
   media?: MediaVault;
   /** rendered videos (private short-lived links in the brand's receipts) */
   videos?: VideoStore;
+  /** rendered images (same private links) */
+  images?: VideoStore;
   /** sends a request to this service's own /render (in-process) */
   selfFetch: (url: string, init: RequestInit) => Promise<Response>;
   /** for tests: replaces the Self request signer and on-chain key checks */
@@ -274,9 +276,11 @@ export function mountBrand(d: BrandDeps) {
     const out = await Promise.all(rows.map(async (r) => {
       const label = r.selfPaid || eq(r.creator, who) ? "self-paid" : "paid by brand";
       const off = await d.store.get<{ media?: string; contentLabel?: string; videoModel?: string }>(`receipt:${r.renderHash.toLowerCase()}`);
-      if (!off?.media || off.media === "image" || !d.videos) return { ...r, label };
+      const hash = r.renderHash.toLowerCase();
+      const imageUrl = d.images && (await d.images.list(BigInt(r.licenceId))).includes(hash) ? await d.images.url(BigInt(r.licenceId), r.renderHash) : undefined;
+      if (!off?.media || off.media === "image" || !d.videos) return { ...r, label, ...(imageUrl ? { imageUrl } : {}) };
       const listed = (await d.videos.list(BigInt(r.licenceId))).includes(r.renderHash.toLowerCase());
-      return { ...r, label, media: off.media, contentLabel: off.contentLabel, videoModel: off.videoModel, videoUrl: listed ? await d.videos.url(BigInt(r.licenceId), r.renderHash) : undefined };
+      return { ...r, label, media: off.media, contentLabel: off.contentLabel, videoModel: off.videoModel, videoUrl: listed ? await d.videos.url(BigInt(r.licenceId), r.renderHash) : undefined, imageUrl };
     }));
     return c.json({ receipts: out });
   });
