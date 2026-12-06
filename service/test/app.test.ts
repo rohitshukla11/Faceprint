@@ -459,17 +459,17 @@ describe("video renders (Omni mocked)", () => {
     expect(chain.direct).toHaveLength(0);
   });
 
-  it("caps: at 4 videos today, 429 video_capacity before any 402; total spend counts images too", async () => {
+  it("caps: at 8 videos today, 429 video_capacity before any 402; total spend counts images too", async () => {
     const day = new Date().toISOString().slice(0, 10);
-    await store.set(`video:count:${day}`, 4);
+    await store.set(`video:count:${day}`, 8);
     let res = await vpost();
     expect(res.status).toBe(429);
-    expect((await res.json()).reason).toContain("4 per UTC day");
+    expect((await res.json()).reason).toContain("8 per UTC day");
     await store.set(`video:count:${day}`, 0);
-    await store.set(`real:usdMicros:${day}`, 1_900_000);
+    await store.set(`real:usdMicros:${day}`, 2_900_000);
     res = await vpost();
     expect(res.status).toBe(429);
-    expect((await res.json()).reason).toContain("$2 per UTC day");
+    expect((await res.json()).reason).toContain("$3 per UTC day");
     expect(omniCalls).toHaveLength(0);
   });
 

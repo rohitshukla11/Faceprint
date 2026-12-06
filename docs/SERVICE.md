@@ -83,7 +83,7 @@ retries with `{previewId}`. An escrow job paid for the video is refunded.
   service calls once the registry allows it (`REFUND_DELAY`, 30 min). The payer
   may call it too.
 
-**Caps.** Persisted per UTC day: at most 4 billable videos, and at most $2 of
+**Caps.** Persisted per UTC day: at most 8 billable videos, and at most $3 of
 total generation spend (images and videos together). The service checks them
 before quoting, and stops at the cap.
 

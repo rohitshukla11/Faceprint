@@ -35,9 +35,10 @@ export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 export const DEFAULT_VIDEO_MODEL = "gemini-omni-1.2-flash";
 /** Gemini API list price for Omni Flash video output (720p ≈ 5,792 tokens per second, $12 per 1M tokens ≈ $0.07/s). */
 export const OMNI_PRICING = { usdPerMOutput: 12, tokensPerSecond: 5792 };
-export const MAX_VIDEOS_PER_DAY = 4;
+/** raised for the demo recording: 5 videos plus retries (was 4) */
+export const MAX_VIDEOS_PER_DAY = 8;
 /** total generation spend per UTC day, images and videos together */
-export const MAX_GENERATION_USD_MICROS_PER_DAY = 2_000_000;
+export const MAX_GENERATION_USD_MICROS_PER_DAY = 3_000_000;
 
 export class VideoRefusedError extends Error {}
 export class VideoFailedError extends Error {}
@@ -230,7 +231,7 @@ export class VideoBudget {
     private readonly store: Store,
     private readonly caps = { maxPerDay: MAX_VIDEOS_PER_DAY, maxUsdMicrosPerDay: MAX_GENERATION_USD_MICROS_PER_DAY },
   ) {
-    if (caps.maxPerDay > MAX_VIDEOS_PER_DAY || caps.maxUsdMicrosPerDay > MAX_GENERATION_USD_MICROS_PER_DAY) throw new Error("video caps may not exceed 4 videos or $2 per day");
+    if (caps.maxPerDay > MAX_VIDEOS_PER_DAY || caps.maxUsdMicrosPerDay > MAX_GENERATION_USD_MICROS_PER_DAY) throw new Error(`video caps may not exceed ${MAX_VIDEOS_PER_DAY} videos or $${MAX_GENERATION_USD_MICROS_PER_DAY / 1e6} per day`);
   }
 
   async spentToday(day = utcDay()) {

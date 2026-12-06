@@ -5,7 +5,7 @@
  * from deployments/<network>.json). Optional: X402_FACILITATOR_API_KEY (exact
  * scheme settle), UPSTASH_REDIS_REST_URL/TOKEN (persistence on hosts without a
  * disk), RENDER_REAL=1 + GEMINI_API_KEY (billable; capped at 20 images and $1 a day),
- * VIDEO_REAL=1 + GEMINI_API_KEY (Gemini Omni Flash video, VIDEO_MODEL; capped at 4 videos a day and $2 a day of
+ * VIDEO_REAL=1 + GEMINI_API_KEY (Gemini Omni Flash video, VIDEO_MODEL; capped at 8 videos a day and $3 a day of
  * total generation spend), VIDEO_STORE=r2 + R2_* (else videos go to DATA_DIR/videos).
  */
 import { createHash } from "node:crypto";
@@ -26,7 +26,7 @@ import { AgentStore } from "./brand.js";
 import { KeyBox } from "./keybox.js";
 import { ChainLedger } from "./ledger.js";
 import { seedBrandAgent } from "./seed.js";
-import { DEFAULT_VIDEO_MODEL, MockVideo, OMNI_PRICING, OmniVideo, VideoBudget, type VideoGenerator } from "./video.js";
+import { DEFAULT_VIDEO_MODEL, MAX_GENERATION_USD_MICROS_PER_DAY, MAX_VIDEOS_PER_DAY, MockVideo, OMNI_PRICING, OmniVideo, VideoBudget, type VideoGenerator } from "./video.js";
 import { videoStoreFromEnv } from "./videoStore.js";
 import { RefundQueue } from "./refunds.js";
 
@@ -103,7 +103,7 @@ if (process.env.VIDEO_REAL === "1") {
     usdPerMOutput: Number(process.env.VIDEO_USD_PER_M_OUTPUT ?? OMNI_PRICING.usdPerMOutput),
     tokensPerSecond: OMNI_PRICING.tokensPerSecond,
   });
-  console.log(`REAL VIDEO ON: ${(generator as OmniVideo).model}, max 4 videos and $2 total generation per UTC day`);
+  console.log(`REAL VIDEO ON: ${(generator as OmniVideo).model}, max ${MAX_VIDEOS_PER_DAY} videos and $${MAX_GENERATION_USD_MICROS_PER_DAY / 1e6} total generation per UTC day`);
 }
 const videoStore = videoStoreFromEnv(process.env, store, { dataDir: config.dataDir, secret: process.env.MEDIA_ENCRYPTION_KEY ?? process.env.SERVICE_PRIVATE_KEY!, publicUrl: config.publicUrl });
 media?.onPurge((id) => videoStore.purge(id));

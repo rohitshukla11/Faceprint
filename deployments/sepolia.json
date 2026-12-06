@@ -149,6 +149,19 @@
       "expiry": "1797774138",
       "tx": "0xf9bee4282e2ca30fbd445e5e2572f16ade0bbeca86f9743b817c0b950f33bc06",
       "synthetic": true
+    },
+    {
+      "id": "10",
+      "registry": "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a",
+      "creator": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+      "as": "user",
+      "priceAtomic": "20000",
+      "cap": 100,
+      "formats": 7,
+      "expiry": "1804350573",
+      "tx": "0xea19a3dd7dadffb0fae79e2f9f25de0d0d86ed12dca8b945ab31b181f07742e5",
+      "synthetic": false,
+      "note": "Rohit Shukla, own photo with consent"
     }
   ]
 }

@@ -9,6 +9,7 @@
  */
 import type { Format } from "@faceprint/chain";
 import { SECONDS_TO_END_OF_DAY, utcDay, type Store } from "./store.js";
+import { MAX_GENERATION_USD_MICROS_PER_DAY } from "./video.js";
 
 export interface RenderInput {
   licenceId: bigint;
@@ -114,9 +115,9 @@ export class GeminiRenderer implements Renderer {
     const ttl = SECONDS_TO_END_OF_DAY();
     const n = await this.store.incrBy(`real:images:${day}`, 1, ttl);
     const usd = await this.store.incrBy(`real:usdMicros:${day}`, RESERVE_MICROS, ttl);
-    // images and videos share one total generation cap ($2 per UTC day, video.ts)
+    // images and videos share one total generation cap (MAX_GENERATION_USD_MICROS_PER_DAY, video.ts)
     const videoUsd = (await this.store.get<number>(`video:usdMicros:${day}`)) ?? 0;
-    if (n > this.caps.maxImagesPerDay || usd > this.caps.maxUsdMicrosPerDay || usd + videoUsd > 2_000_000) {
+    if (n > this.caps.maxImagesPerDay || usd > this.caps.maxUsdMicrosPerDay || usd + videoUsd > MAX_GENERATION_USD_MICROS_PER_DAY) {
       await this.store.incrBy(`real:images:${day}`, -1);
       await this.store.incrBy(`real:usdMicros:${day}`, -RESERVE_MICROS);
       throw new RenderCapError(`daily real-render cap reached (${this.caps.maxImagesPerDay} images / $${this.caps.maxUsdMicrosPerDay / 1e6})`);
