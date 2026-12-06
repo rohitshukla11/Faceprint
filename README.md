@@ -11,8 +11,9 @@ There is one user account type: the same wallet can license its own face
 [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 
 > Status: contract (registry v2) on Celo Sepolia; render service, brand agent
-> CLI, dashboard and Sepolia demo implemented (synthetic faces only). Mainnet
-> not deployed yet ([docs/MAINNET-RUNBOOK.md](docs/MAINNET-RUNBOOK.md)).
+> CLI, dashboard and Sepolia demo implemented (synthetic faces only). On Celo
+> mainnet: FaceprintRegistry `0xdd89ee7a92155fcde9a28b10f592f046ed1b4773`, and
+> faceprint-service is ERC-8004 agent #10302 ([docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
 
 ## Layout
 

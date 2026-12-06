@@ -27,7 +27,9 @@
     "licence": "tsx scripts/licence.ts",
     "grant:session": "tsx scripts/grant-agent-session.ts",
     "verify:tx": "tsx scripts/verify-tx.ts",
-    "seed:creators": "tsx scripts/seed-creators.ts"
+    "seed:creators": "tsx scripts/seed-creators.ts",
+    "fund:mainnet": "tsx scripts/fund-mainnet.ts",
+    "swap:mainnet": "tsx scripts/swap-mainnet.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.2.0",

@@ -1,0 +1,35 @@
+{
+  "chainId": 42220,
+  "registry": {
+    "address": "0xdd89ee7a92155fcde9a28b10f592f046ed1b4773",
+    "owner": "0xefE623Bf038d11dA4Ef6AE2dd82107f805580A17",
+    "service": "0x245CC5c35388842454faf172172b2b4031Aa9A56",
+    "token": {
+      "address": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      "symbol": "USDT",
+      "decimals": 6,
+      "eip712": {
+        "name": "Tether USD",
+        "version": "1"
+      }
+    },
+    "deployTx": "0x296aa2faf3b7bff4445f82f36254e88c0544ed4b30cffa6538edcc377c911a5d",
+    "block": "84678146",
+    "setupTxs": {
+      "setTokenAllowed": "0x6270e92b754aab29a1de4e0aae0657c6dfd236c5bfce99f68c38c74eeb7417f4",
+      "setService": "0xf83ca8e97c23a72982b1bdb5d0d1daf91598dc436929d464a0c84807703a5df3"
+    },
+    "attributionVerified": true,
+    "sourceVerified": false
+  },
+  "agents": {
+    "faceprint-service": {
+      "owner": "0x245CC5c35388842454faf172172b2b4031Aa9A56",
+      "erc8004Registry": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+      "erc8004AgentId": "10302",
+      "registerTx": "0x971d2e3793d7aecf7d9cad3c395cd4da3e2fc9900cec1e6fe324199ab647f261",
+      "self": true,
+      "tagVerified": true
+    }
+  }
+}
