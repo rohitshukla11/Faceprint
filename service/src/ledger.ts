@@ -11,6 +11,7 @@ import { pad, parseAbi, parseEventLogs, type Address, type Hash, type Hex, type 
 const selfRegistryAbi = parseAbi([
   "function isVerifiedAgent(bytes32 agentPubKey) view returns (bool)",
   "function getAgentId(bytes32 agentPubKey) view returns (uint256)",
+  "function ownerOf(uint256 tokenId) view returns (address)",
 ]);
 const FORMAT_NAME = Object.fromEntries(Object.entries(FORMAT).map(([k, v]) => [v, k])) as Record<number, string>;
 const eq = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -31,8 +32,11 @@ export type ReceiptRow = {
 export interface Ledger {
   licencesOf(creator: Address): Promise<LicenceRow[]>;
   receiptsByPayers(payers: Address[]): Promise<ReceiptRow[]>;
+  /** every receipt on the registry (a brand's linked agents are found among them) */
+  allReceipts(): Promise<ReceiptRow[]>;
   lookup(q: Hex): Promise<{ receipt: ReceiptRow; tagged: boolean; explorer: string } | undefined>;
-  selfStatus(agentAddress: Address): Promise<{ verified: boolean; selfAgentId?: string }>;
+  /** owner: the human's wallet that holds the Self Agent ID NFT (linked mode) */
+  selfStatus(agentAddress: Address): Promise<{ verified: boolean; selfAgentId?: string; owner?: Address }>;
   erc8004(agentId: bigint): Promise<{ owner?: Address; wallet?: Address }>;
   sessionSpendToday(wallet: Address, sessionPublicKey: Hex, token: Address): Promise<{ limit: string; spent: string } | undefined>;
 }
@@ -100,7 +104,14 @@ export class ChainLedger implements Ledger {
 
   async receiptsByPayers(payers: Address[]): Promise<ReceiptRow[]> {
     if (!payers.length) return [];
-    const rows = (await this.logs("RenderSettled", { payer: payers })).map((l) => this.row(l));
+    return this.withCreators((await this.logs("RenderSettled", { payer: payers })).map((l) => this.row(l)));
+  }
+
+  async allReceipts(): Promise<ReceiptRow[]> {
+    return this.withCreators((await this.logs("RenderSettled", {})).map((l) => this.row(l)));
+  }
+
+  private async withCreators(rows: ReceiptRow[]): Promise<ReceiptRow[]> {
     const creators = new Map<string, Address>();
     for (const r of rows) {
       if (!creators.has(r.licenceId)) {
@@ -137,7 +148,8 @@ export class ChainLedger implements Ledger {
       this.selfPub.readContract({ address: reg, abi: selfRegistryAbi, functionName: "isVerifiedAgent", args: [key] }),
       this.selfPub.readContract({ address: reg, abi: selfRegistryAbi, functionName: "getAgentId", args: [key] }),
     ]);
-    return { verified, ...(id > 0n ? { selfAgentId: id.toString() } : {}) };
+    const owner = id > 0n ? await this.selfPub.readContract({ address: reg, abi: selfRegistryAbi, functionName: "ownerOf", args: [id] }).catch(() => undefined) : undefined;
+    return { verified, ...(id > 0n ? { selfAgentId: id.toString() } : {}), ...(owner ? { owner } : {}) };
   }
 
   async erc8004(agentId: bigint) {

@@ -5,14 +5,14 @@
  * have "Use this licence"; revoked, expired or used-up ones are shown greyed with the reason and can't be chosen.
  */
 import { videoPrice } from "@faceprint/chain/dnl";
-import { fmtToken } from "../lib/config";
+import { VIDEO_ENABLED, fmtToken } from "../lib/config";
 import { licenceState, plainDoNotList, type CreatorEntry, type Licence, type Profile } from "../lib/creators";
 
 export type Picked = { profile: Profile; licence: Licence };
 
 const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const possessive = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
-const videoText = (l: Licence) => (l.video?.allowed ? fmtToken(videoPrice(BigInt(l.pricePerRender), l.video.multiplier).toString()) : undefined);
+const videoText = (l: Licence) => (VIDEO_ENABLED && l.video?.allowed ? fmtToken(videoPrice(BigInt(l.pricePerRender), l.video.multiplier).toString()) : undefined);
 
 /** "Licensing Asha's face under licence #9: 0.02 USDC per image, video 0.06 USDC, no alcohol / medical claims / politics, expires 20 Dec 2026." */
 export function licenceSummary({ profile: p, licence: l }: Picked) {
@@ -58,7 +58,7 @@ export function LicencePicker({ entries, picked, onPick }: { entries?: CreatorEn
             </div>
             <dl className="lfacts">
               <div><dt>Image</dt><dd>{fmtToken(l.pricePerRender)}</dd></div>
-              <div><dt>Video</dt><dd>{v ? `${v} (×${l.video!.multiplier})` : "images only"}</dd></div>
+              <div><dt>Video</dt><dd>{v ? `${v} (×${l.video!.multiplier})` : VIDEO_ENABLED ? "images only" : "not offered on this site"}</dd></div>
               <div><dt>Formats</dt><dd>{l.formats.join(" · ")}</dd></div>
               <div><dt>Renders left</dt><dd>{Math.max(0, l.renderCap - l.renderCount)} of {l.renderCap}</dd></div>
               <div><dt>Expires</dt><dd>{day(l.expiry)}</dd></div>

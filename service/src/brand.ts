@@ -34,7 +34,7 @@ import { randomBytes } from "node:crypto";
 import type { Auth } from "./auth.js";
 import type { ServiceConfig } from "./config.js";
 import type { KeyBox } from "./keybox.js";
-import type { Ledger } from "./ledger.js";
+import type { Ledger, ReceiptRow } from "./ledger.js";
 import type { MediaVault } from "./media.js";
 import type { Store } from "./store.js";
 import type { VideoStore } from "./videoStore.js";
@@ -272,7 +272,24 @@ export function mountBrand(d: BrandDeps) {
     if (!who) return c.json({ error: "login_required" }, 401);
     const list = await agents.list(who);
     const payers = [who, ...list.map((a) => a.selfAddress), ...list.flatMap((a) => (a.session ? [a.session.walletAddress] : []))];
-    const rows = await ledger.receiptsByPayers([...new Set(payers.map((p) => p.toLowerCase()))].map((p) => getAddress(p)));
+    const direct = new Set(payers.map((p) => p.toLowerCase()));
+    // agents the account runs outside this service (e.g. from the CLI), linked by public on-chain identity only:
+    // a Self agent whose Self Agent ID NFT the account holds, or the agentWallet of an ERC-8004 agent it owns
+    const selfOwner = new Map<string, Promise<boolean>>();
+    const erc8004 = new Map<string, Promise<{ owner?: Address; wallet?: Address }>>();
+    const linked = async (r: ReceiptRow) => {
+      const p = r.payer.toLowerCase();
+      if (direct.has(p)) return true;
+      if (!selfOwner.has(p)) selfOwner.set(p, ledger.selfStatus(r.payer).then((s) => eq(s.owner, who)).catch(() => false));
+      if (await selfOwner.get(p)) return true;
+      const id = (await d.store.get<{ erc8004AgentId?: string }>(`receipt:${r.renderHash.toLowerCase()}`))?.erc8004AgentId;
+      if (!id || !/^[0-9]+$/.test(String(id))) return false;
+      if (!erc8004.has(String(id))) erc8004.set(String(id), ledger.erc8004(BigInt(id)).catch(() => ({})));
+      const e = await erc8004.get(String(id))!;
+      return eq(e.owner, who) && eq(e.wallet, r.payer);
+    };
+    const all = await ledger.allReceipts();
+    const rows = (await Promise.all(all.map(async (r) => ((await linked(r)) ? r : undefined)))).filter((r): r is ReceiptRow => !!r);
     const out = await Promise.all(rows.map(async (r) => {
       const label = r.selfPaid || eq(r.creator, who) ? "self-paid" : "paid by brand";
       const off = await d.store.get<{ media?: string; contentLabel?: string; videoModel?: string }>(`receipt:${r.renderHash.toLowerCase()}`);

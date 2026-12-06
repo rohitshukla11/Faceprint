@@ -3,7 +3,7 @@
  * Every demo creator with their live licence on the registry: price, renders, expiry and formats, as cards. The
  * author's own photo (with his consent) and the synthetic creators' AI-generated faces (labelled as such) are shown.
  */
-import { addrUrl, fmtToken, short, txUrl } from "../lib/config";
+import { VIDEO_ENABLED, addrUrl, fmtToken, short, txUrl } from "../lib/config";
 import { SYNTHETIC_NOTE, useCreators, type CreatorEntry } from "../lib/creators";
 import { videoPrice } from "@faceprint/chain/dnl";
 import { AppShell } from "./Shell";
@@ -50,7 +50,7 @@ export function CreatorCard({ e }: { e: CreatorEntry }) {
           <>
             <dl className="cfacts">
               <div><dt>Per render</dt><dd>{fmtToken(l.pricePerRender)}</dd></div>
-              <div><dt>Video</dt><dd data-testid={`video-price-${l.id}`}>{l.video?.allowed ? `${fmtToken(videoPrice(BigInt(l.pricePerRender), l.video.multiplier).toString())} (×${l.video.multiplier})` : "not allowed"}</dd></div>
+              <div><dt>Video</dt><dd data-testid={`video-price-${l.id}`}>{!VIDEO_ENABLED ? "not offered on this site" : l.video?.allowed ? `${fmtToken(videoPrice(BigInt(l.pricePerRender), l.video.multiplier).toString())} (×${l.video.multiplier})` : "not allowed"}</dd></div>
               <div><dt>Renders</dt><dd>{l.renderCount}/{l.renderCap}</dd></div>
               <div><dt>Until</dt><dd>{day(l.expiry)}</dd></div>
             </dl>

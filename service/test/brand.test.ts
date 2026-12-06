@@ -36,11 +36,14 @@ const receipt = (o: Partial<ReceiptRow>): ReceiptRow => ({
   jobId: `0x${"cc".repeat(32)}`, selfPaid: false, txHash: `0x${"dd".repeat(32)}`, blockNumber: "1", creator, scheme: "escrow", ...o,
 });
 let keysOnAccount: Set<string>;
+let allRows: ReceiptRow[] | undefined;
+const SELF_KEY_269 = "0x8d6D833d838875629b8668Afbc4116cC046Be602" as Address;
 const ledger: Ledger = {
   licencesOf: async () => [],
   receiptsByPayers: async () => [receipt({}), receipt({ receiptId: "2", creator: owner.address, licenceId: "2" })],
+  allReceipts: async () => allRows ?? [receipt({}), receipt({ receiptId: "2", creator: owner.address, licenceId: "2" })],
   lookup: async (q) => (q === `0x${"aa".repeat(32)}` ? { receipt: receipt({}), tagged: true, explorer: "x" } : undefined),
-  selfStatus: async () => ({ verified: true, selfAgentId: "300" }),
+  selfStatus: async (a) => (a.toLowerCase() === SELF_KEY_269.toLowerCase() ? { verified: true, selfAgentId: "269", owner: owner.address } : { verified: true, selfAgentId: "300" }),
   erc8004: async (id) => (id === 7n ? { owner: owner.address, wallet: WALLET } : { owner: other.address }),
   sessionSpendToday: async () => ({ limit: "30000", spent: "10000" }),
 };
@@ -152,8 +155,27 @@ describe("Altana session", () => {
 
 describe("receipts, verify, anon", () => {
   it("labels receipts: own licence = self-paid, someone else's = paid by brand", async () => {
+    // paid by the agentWallet of ERC-8004 agent #7, which this account owns
+    await store.set(`receipt:0x${"aa".repeat(32)}`, { erc8004AgentId: "7" });
     const r = await (await call("/brand/receipts")).json();
     expect(r.receipts.map((x: { label: string }) => x.label)).toEqual(["paid by brand", "self-paid"]);
+  });
+
+  it("links the account's own agents by public on-chain identity only: Self Agent ID owner, ERC-8004 owner + agentWallet", async () => {
+    const h = (b: string) => `0x${b.repeat(32)}` as Hex;
+    allRows = [
+      receipt({ receiptId: "4", payer: WALLET, renderHash: h("04") }), // names ERC-8004 #8: someone else's agent
+      receipt({ receiptId: "3", payer: SELF_KEY_269, renderHash: h("03"), creator: owner.address }), // Self #269, NFT held by the account
+      receipt({ receiptId: "2", payer: WALLET, renderHash: h("02"), creator: owner.address }), // agentWallet of #7, owned by the account
+      receipt({ receiptId: "1", payer: "0x00000000000000000000000000000000000000b2", renderHash: h("01") }), // a stranger
+    ];
+    try {
+      await store.set(`receipt:${h("02")}`, { erc8004AgentId: "7" });
+      await store.set(`receipt:${h("04")}`, { erc8004AgentId: "8" });
+      const r = await (await call("/brand/receipts")).json();
+      expect(r.receipts.map((x: { receiptId: string; label: string }) => [x.receiptId, x.label])).toEqual([["3", "self-paid"], ["2", "self-paid"]]);
+      expect((await (await call("/brand/receipts", {}, other)).json()).receipts).toEqual([]);
+    } finally { allRows = undefined; }
   });
 
   it("verify finds a receipt by renderHash with the service's label", async () => {
