@@ -105,6 +105,9 @@ export async function render(a: RenderArgs): Promise<RenderResult> {
     const v = await fetch(r.body.video.url);
     if (!v.ok) throw new Error(`video download failed: HTTP ${v.status}`);
     writeFileSync(a.out, Buffer.from(await v.arrayBuffer()));
+    // the licensed image the clip starts from, next to it
+    const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg" } as Record<string, string>)[r.body.image?.mime] ?? "bin";
+    if (r.body.image) writeFileSync(a.out.replace(/\.mp4$/, "") + `.first-frame.${ext}`, Buffer.from(r.body.image.base64, "base64"));
   } else if (r.status === 200 && a.out && r.body?.image) writeFileSync(a.out, Buffer.from(r.body.image.base64, "base64"));
   return r;
 }

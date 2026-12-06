@@ -172,7 +172,10 @@ export class OmniVideo implements VideoGenerator {
     }
     if (!isMp4(bytes)) throw new VideoFailedError("the video model's answer is not an MP4");
     if (bytes.length > MAX_VIDEO_BYTES) throw new VideoFailedError(`video too large (${bytes.length} bytes)`);
-    const tokens = body.usage?.total_output_tokens ?? body.usage?.output_tokens ?? VIDEO_SECONDS * this.pricing.tokensPerSecond;
+    const reported = body.usage?.total_output_tokens ?? body.usage?.output_tokens;
+    const tokens = reported ?? VIDEO_SECONDS * this.pricing.tokensPerSecond;
+    console.log(`REAL VIDEO ${this.model}: status ${body.status ?? "?"}, ${bytes.length} bytes, usage ${JSON.stringify(body.usage ?? null)}, ` +
+      `${reported !== undefined ? "measured" : "estimated (no usage reported)"} $${(Math.ceil(tokens * this.pricing.usdPerMOutput) / 1e6).toFixed(4)}`);
     return { bytes, mime: "video/mp4", model: this.model, seconds: VIDEO_SECONDS, costUsdMicros: Math.ceil(tokens * this.pricing.usdPerMOutput) };
   }
 }
