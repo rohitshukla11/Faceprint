@@ -58,11 +58,11 @@ describe("self-paid label (derived off-chain)", () => {
 
 describe("renderers", () => {
   afterEach(() => vi.unstubAllGlobals());
-  it("mock renderer is deterministic and free", async () => {
+  it("mock renderer is free and makes a new image each time (distinct renderHash, like a real model)", async () => {
     const r = new MockRenderer();
     const a = await r.render({ licenceId: 1n, format: "1:1", prompt: "x" });
     const b = await r.render({ licenceId: 1n, format: "1:1", prompt: "x" });
-    expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true);
+    expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(false);
     expect(new TextDecoder().decode(a.bytes)).toContain("SYNTHETIC");
   });
 

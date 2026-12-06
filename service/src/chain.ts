@@ -41,7 +41,8 @@ export interface ServiceChain {
   findJobPaid(txHash: Hash, jobId: Hex): Promise<JobPaidEvent | undefined>;
   jobState(jobId: Hex): Promise<(typeof JOB_STATE)[number]>;
   settle(jobId: Hex, renderHash: Hex, promptHash: Hex): Promise<Hash>;
-  settleDirect(licenceId: bigint, payer: Address, amount: bigint, renderHash: Hex, promptHash: Hex, format: number): Promise<Hash>;
+  /** `afterTx`: the facilitator's payment to the service; settleDirect waits until its funds are visible */
+  settleDirect(licenceId: bigint, payer: Address, amount: bigint, renderHash: Hex, promptHash: Hex, format: number, afterTx?: Hash): Promise<Hash>;
   /** return an unsettled escrow job to its payer (allowed REFUND_DELAY after pay, or at once if consent ended) */
   refund(jobId: Hex): Promise<Hash>;
 }
@@ -101,7 +102,20 @@ export class ViemServiceChain implements ServiceChain {
   async settle(jobId: Hex, renderHash: Hex, promptHash: Hex) {
     return this.confirm(await writeTagged(this.wallet as never, { address: this.registry, abi: faceprintRegistryAbi, functionName: "settle", args: [jobId, renderHash, promptHash] }));
   }
-  async settleDirect(licenceId: bigint, payer: Address, amount: bigint, renderHash: Hex, promptHash: Hex, format: number) {
+  async settleDirect(licenceId: bigint, payer: Address, amount: bigint, renderHash: Hex, promptHash: Hex, format: number, afterTx?: Hash) {
+    // The facilitator answers once it has sent its tx; settleDirect pulls those funds from the service, so it must
+    // not run before they land. A load-balanced RPC can return the receipt before every node has the block, so
+    // also wait (briefly) until the balance shows them.
+    if (afterTx) {
+      const r = await this.pub.waitForTransactionReceipt({ hash: afterTx, timeout: 90_000 });
+      if (r.status !== "success") throw new Error(`payment tx reverted: ${afterTx}`);
+      const token = NETWORKS[this.chain].token.address;
+      for (let i = 0; i < 15; i++) {
+        const b = await this.pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [this.serviceAddress] });
+        if (b >= amount) break;
+        await new Promise((res) => setTimeout(res, 1000));
+      }
+    }
     return this.confirm(await writeTagged(this.wallet as never, {
       address: this.registry, abi: faceprintRegistryAbi, functionName: "settleDirect", args: [licenceId, payer, amount, renderHash, promptHash, format],
     }));

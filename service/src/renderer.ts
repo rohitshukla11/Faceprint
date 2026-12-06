@@ -7,6 +7,7 @@
  *     the licence's own reference photos (synthetic, uploaded with signed consent).
  *     Cost per image is measured from the response's token usage.
  */
+import { randomUUID } from "node:crypto";
 import type { Format } from "@faceprint/chain";
 import { SECONDS_TO_END_OF_DAY, utcDay, type Store } from "./store.js";
 import { MAX_GENERATION_USD_MICROS_PER_DAY } from "./video.js";
@@ -55,6 +56,7 @@ export class MockRenderer implements Renderer {
 ${lines.slice(0, 6).map((l, i) => `<text x="24" y="${h - 170 + i * 22}" font-family="sans-serif" font-size="16" fill="#fff">${esc(l)}</text>`).join("\n")}
 <text x="24" y="${h - 40}" font-family="sans-serif" font-size="13" fill="#cfe">${refs}</text>
 <text x="24" y="${h - 16}" font-family="sans-serif" font-size="13" fill="#cfe">Not a real person. Mock render, no model call.</text>
+<!-- render ${randomUUID()}: every render is a new image, as with a real model (the registry refuses a renderHash it has settled) -->
 </svg>`;
     return { bytes: new TextEncoder().encode(svg), mime: "image/svg+xml", renderer: this.name };
   }

@@ -282,6 +282,8 @@ describe("exact (x402 facilitator)", () => {
     expect(j.receipt).toMatchObject({ scheme: "exact", paymentTx: TX, txHash: SETTLE_TX, payer: ALTANA });
     expect(decodePaymentResponseHeader(res.headers.get("PAYMENT-RESPONSE")!).transaction).toBe(TX);
     expect(chain.direct).toHaveLength(1);
+    // settleDirect waits for the facilitator's payment tx before pulling its funds
+    expect(chain.direct[0]![6]).toBe(TX);
   });
 
   it("402 payment_invalid when the facilitator rejects the payment", async () => {

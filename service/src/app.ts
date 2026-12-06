@@ -256,7 +256,7 @@ export function createApp(deps: Deps) {
 
     const renderHashBox: { value?: Hex } = {};
     let pay: {
-      scheme: string; payer: Address; amount: bigint; settleTx: () => Promise<Hash>; cleanup?: () => Promise<void>; facilitatorSettle?: () => Promise<SettleResponse>;
+      scheme: string; payer: Address; amount: bigint; settleTx: (paymentTx?: Hash) => Promise<Hash>; cleanup?: () => Promise<void>; facilitatorSettle?: () => Promise<SettleResponse>;
       escrow?: { jobId: Hex; paidAt: number };
     };
     if (payload.accepted?.scheme === "exact") {
@@ -272,7 +272,7 @@ export function createApp(deps: Deps) {
       pay = {
         scheme: "exact", payer, amount: BigInt(exactReq.amount),
         facilitatorSettle: () => facilitator.settle(payload, exactReq),
-        settleTx: () => chain.settleDirect(licenceId, payer, BigInt(exactReq.amount), renderHashBox.value!, promptHash, formatBit),
+        settleTx: (paymentTx) => chain.settleDirect(licenceId, payer, BigInt(exactReq.amount), renderHashBox.value!, promptHash, formatBit, paymentTx),
       };
     } else if (payload.accepted?.scheme === ESCROW_SCHEME) {
       const p = payload.payload as { jobId?: Hex; txHash?: Hash };
@@ -381,7 +381,7 @@ export function createApp(deps: Deps) {
     }
     let txHash: Hash;
     try {
-      txHash = await pay.settleTx();
+      txHash = await pay.settleTx(paymentTx as Hash | undefined);
     } catch (e) {
       await pay.cleanup?.();
       return refuse(c, 502, { error: "settle_failed", reason: (e as Error).message.slice(0, 200), paymentTx }, ctx);
