@@ -13,8 +13,6 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const chain = process.env.FACEPRINT_CHAIN === "celo" ? "celo" : "celoSepolia";
 const dep = new URL(`deployments/${chain === "celo" ? "mainnet" : "sepolia"}.json`, root);
 const deployments = existsSync(dep) ? JSON.parse(readFileSync(dep, "utf8")) : {};
-// a licence registered for a synthetic persona (deployments licences[].persona): licence id → persona key
-const personas = Object.fromEntries((deployments.licences ?? []).filter((l: { persona?: string }) => l.persona).map((l: { id: string; persona: string }) => [String(l.id), l.persona]));
 // one origin: SERVICE_INTERNAL_URL (the service in the same container) is reached through /api/*, unchanged
 const internal = process.env.SERVICE_INTERNAL_URL?.replace(/\/+$/, "");
 
@@ -43,7 +41,6 @@ const config: NextConfig = {
     NEXT_PUBLIC_WC_PROJECT_ID: process.env.WALLETCONNECT_PROJECT_ID ?? "",
     // VIDEO_ENABLED=0 (public deployment): the brief offers images only
     NEXT_PUBLIC_VIDEO_ENABLED: process.env.VIDEO_ENABLED === "0" ? "0" : "1",
-    NEXT_PUBLIC_PERSONA_LICENCES: JSON.stringify(personas),
     // mainnet sends from the dashboard need this at build time, like FACEPRINT_MAINNET for scripts
     NEXT_PUBLIC_FACEPRINT_MAINNET: process.env.FACEPRINT_MAINNET ?? "",
   },

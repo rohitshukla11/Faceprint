@@ -63,6 +63,26 @@ on-chain `selfPaid` flag is false because it only compares the payer address
 `verify:tx`: licence, funding, approve and `settleDirect` succeeded and carry
 `celo_ec48d82b2245`; the facilitator's payment succeeded with no tag.
 
+## Live site: one image paid with x402 `exact`, 7 Dec 2026
+
+The live site is https://faceprint.onrender.com: the website and the service in
+one container, with the API at `/api`. The same script ran against the live API
+(`pnpm exact:mainnet -- --run=live --url=https://faceprint.onrender.com/api`).
+Each step ran once and is recorded under `exactRender.runs.live`.
+
+| Step | From | Transaction |
+|---|---|---|
+| Reference photo for licence #1 uploaded to the live site, with a fresh consent signed by the creator's wallet | — | no transaction |
+| 0.02 USDT to the brand agent's Self key `0x8d6D…e602` (Self #269) | user `0x6834…10f2` | [0x7a5f…34ed](https://celo.blockscout.com/tx/0x7a5f2026221c797963ee3df7826b9c4d39a3ece5caabb8a83986c729c74e34ed) |
+| x402 `exact`: the Celo facilitator moves 0.02 USDT from the agent's Self key to the service (PayTo) | facilitator | [0x8fdf…5969](https://celo.blockscout.com/tx/0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969) (untagged) |
+| Real image, gemini-2.5-flash-image ($0.0388); `settleDirect` pays the creator, receipt #3 | service | [0x7311…0b6c](https://celo.blockscout.com/tx/0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c) |
+
+Receipt #3: licence #1, 0.02 USDT, 9:16, renderHash `0xb8dd61d909524a1f19d08ea62b8d7c98cf05fdb1e86d1525a804266c77235ce3`, labelled
+**self-paid**: the creator is the agent's own human. Check it at
+https://faceprint.onrender.com/verify?q=0xb8dd61d909524a1f19d08ea62b8d7c98cf05fdb1e86d1525a804266c77235ce3.
+`verify:tx`: the funding and `settleDirect` carry `celo_ec48d82b2245`; the
+facilitator's payment succeeded with no tag.
+
 ## Altana track: brand agent pays from an Altana session, 6 Dec 2026
 
 The account holder is both the brand and the creator, so the paid render is

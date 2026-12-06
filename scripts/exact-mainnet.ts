@@ -11,6 +11,8 @@
  *   FACEPRINT_MAINNET=confirm pnpm exact:mainnet -- --step=fund --send    # 0.02 USDT: your account → agent #269's Self key
  *   FACEPRINT_MAINNET=confirm pnpm exact:mainnet -- --step=photo --send   # your photo, consent signed by your wallet (no tx)
  *   FACEPRINT_MAINNET=confirm pnpm exact:mainnet -- --step=render --send  # one real image, paid exact; prints receipt + tag checks
+ *   … --run=live --url=https://faceprint.onrender.com/api --step=…          # the same steps against the hosted service,
+ *                                                                          # recorded under exactRender.runs.live (each once)
  *
  * The licence comes first: `licence -- register --own-face …` (see docs/MAINNET-RUNBOOK.md).
  * Needs the mainnet service running (FACEPRINT_CHAIN=celo, RENDER_REAL=1) at --url (default :8404).
@@ -47,7 +49,10 @@ const user = addressOf("USER_PRIVATE_KEY");
 const selfSession = JSON.parse(readFileSync(new URL(".self/brand-agent.mainnet.session.json", ROOT), "utf8"));
 const agentKey = privateKeyToAccount(selfSession.secrets.agentPrivateKey).address;
 const licence = [...(d.licences ?? [])].reverse().find((l: any) => l.creator === user && l.synthetic === false);
-const rec: Record<string, any> = (d.exactRender ??= {});
+const run = arg("run");
+if (run && !/^[a-z0-9-]+$/.test(run)) throw new Error("--run=<label>");
+const top: Record<string, any> = (d.exactRender ??= {});
+const rec: Record<string, any> = run ? ((top.runs ??= {})[run] ??= { url }) : top;
 const save = () => writeDeployments(name, d);
 const bal = (a: Address) => pub.readContract({ address: usdt, abi: erc20Abi, functionName: "balanceOf", args: [a] });
 
@@ -121,6 +126,6 @@ if (step === "fund") {
   console.log(JSON.stringify({
     facilitatorPayment: { tx: txUrl(name, receipt.paymentTx), status: pay.status, note: "the facilitator does not tag its tx; x402 is counted by payments to the PayTo" },
     settleDirect: { tx: txUrl(name, receipt.txHash), tagged: settle.ours },
-    renderHash: receipt.renderHash, verify: `/verify?hash=${receipt.renderHash}`,
+    renderHash: receipt.renderHash, verify: `/verify?q=${receipt.renderHash}`,
   }, null, 2));
 } else throw new Error("--step=fund|photo|render");

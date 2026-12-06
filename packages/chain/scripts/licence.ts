@@ -12,8 +12,6 @@
  * its keccak256, which the render service checks before matching prompts.
  *
  * Synthetic faces only, except --own-face: the account holder licensing their own face, with consent.
- * --persona=maya|asha: a synthetic persona's licence registered from this account (the website lists it under the
- * persona, with its AI-generated face); recorded once, a second register for the same persona is refused.
  */
 import { encodeFunctionData, formatEther, parseEventLogs } from "viem";
 import { publicClientFor, walletFromEnv } from "../src/chains.js";
@@ -41,11 +39,6 @@ const keyVar = as === "creator-test" ? "CREATOR_TEST_PRIVATE_KEY" : "USER_PRIVAT
 if (keyVar === "USER_PRIVATE_KEY") loadUserKey();
 // --own-face: the creator licenses their own face (with consent), recorded as synthetic:false
 const ownFace = process.argv.includes("--own-face");
-const persona = arg("persona");
-if (persona && !["maya", "asha"].includes(persona)) throw new Error("--persona=maya|asha");
-if (persona && ownFace) throw new Error("--persona and --own-face exclude each other");
-if (persona && cmd === "register" && (d.licences ?? []).some((l: { persona?: string }) => l.persona === persona))
-  throw new Error(`a licence for persona ${persona} is already recorded in deployments; never re-run a send`);
 const user = addressOf(keyVar);
 const fees = await pub.estimateFeesPerGas();
 
@@ -63,7 +56,7 @@ if (cmd === "register") {
   const dnl = encodeDoNotList({ categories: categories as (keyof typeof DNL_CATEGORIES)[], keywords: split(arg("dnl-keywords")), ...(video ? { video } : {}) });
   const args = [net.token.address, price, cap, formats, dnl.hash, dnl.uri, expiry] as const;
   const gas = await pub.estimateGas({ account: user, to: registry, data: tagData(encodeFunctionData({ abi: faceprintRegistryAbi, functionName: "registerLicence", args })) });
-  console.log(JSON.stringify({ cmd, creator: user, ...(persona ? { persona } : {}), registry, token: `${net.token.symbol} ${net.token.address}`, priceAtomic: price.toString(), cap, formats, expiry: expiry.toString(), doNotList: dnl.json, doNotListHash: dnl.hash,
+  console.log(JSON.stringify({ cmd, creator: user, registry, token: `${net.token.symbol} ${net.token.address}`, priceAtomic: price.toString(), cap, formats, expiry: expiry.toString(), doNotList: dnl.json, doNotListHash: dnl.hash,
     celoAtMaxFee: formatEther(gas * fees.maxFeePerGas!) }));
   if (!send) { console.log("Dry run. Re-run with --send."); process.exit(0); }
   const hash = await writeTagged(walletFromEnv(keyVar, name), { address: registry, abi: faceprintRegistryAbi, functionName: "registerLicence", args });
@@ -72,9 +65,7 @@ if (cmd === "register") {
   if (!log) throw new Error(`no LicenceRegistered event in ${hash}`);
   const id = log.args.licenceId;
   console.log(`licence #${id} by ${user}  ${txUrl(name, hash)}`);
-  d.licences = [...(d.licences ?? []), { id, registry, creator: user, as, priceAtomic: price, cap, formats, expiry, tx: hash, synthetic: !ownFace,
-    ...(ownFace ? { note: "the account holder's own face, with consent" } : {}),
-    ...(persona ? { persona, note: `synthetic persona (AI-generated face), registered from the account holder's account` } : {}) }];
+  d.licences = [...(d.licences ?? []), { id, registry, creator: user, as, priceAtomic: price, cap, formats, expiry, tx: hash, synthetic: !ownFace, ...(ownFace ? { note: "the account holder's own face, with consent" } : {}) }];
   writeDeployments(name, d);
 } else {
   const id = BigInt(arg("id") ?? (() => { throw new Error("--id required"); })());

@@ -26,7 +26,9 @@ There is one user account type: the same wallet can license its own face
 > Hosted on Render since 7 Dec 2026. Agent #10302's ERC-8004 record lists the
 > API endpoint `https://faceprint.onrender.com/api`
 > ([setAgentURI](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c)). The public site renders real images under a
-> $1-a-day cap; video is off.
+> $1-a-day cap; video is off. On 7 Dec, one image was paid through the live API
+> with x402 `exact`: receipt #3, also self-paid. The featured creator is licence #1,
+> the account holder's own face, with their signed consent.
 
 ## Layout
 

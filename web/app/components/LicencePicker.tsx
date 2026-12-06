@@ -53,7 +53,7 @@ export function LicencePicker({ entries, picked, onPick }: { entries?: CreatorEn
               <img src={p.face} alt={p.synthetic ? `${p.name}: AI-generated face, not a real person` : p.name} />
               <span>
                 <b>{p.name}</b>
-                <span className="tiny">{p.synthetic ? "Synthetic · AI-generated" : "Real creator · own photo"} · licence #{l.id}</span>
+                <span className="tiny">{p.synthetic ? "Synthetic · AI-generated" : "Real creator · own photo, signed consent"} · licence #{l.id}</span>
               </span>
             </div>
             <dl className="lfacts">

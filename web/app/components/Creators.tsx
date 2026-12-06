@@ -43,7 +43,7 @@ export function CreatorCard({ e }: { e: CreatorEntry }) {
         </div>
         <span className="chips">
           {p.synthetic ? <span className="chip violet" title={SYNTHETIC_NOTE}>Synthetic · AI-generated</span> : <span className="chip lime">Real creator · own photo, with consent</span>}
-          {l && l.photos > 0 && <span className="chip sky">Reference photo consented</span>}
+          {l && l.photos > 0 && <span className="chip sky">Photo consent signed by the creator&apos;s wallet</span>}
         </span>
         <span className="small">{p.bio}</span>
         {l ? (

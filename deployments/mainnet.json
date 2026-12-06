@@ -119,6 +119,48 @@
         "settleDirectTagged": true,
         "facilitatorPayment": "success"
       }
+    },
+    "runs": {
+      "live": {
+        "url": "https://faceprint.onrender.com/api",
+        "photo": {
+          "licenceId": "1",
+          "at": "2026-12-06T20:28:32.706Z"
+        },
+        "fund": {
+          "tx": "0x7a5f2026221c797963ee3df7826b9c4d39a3ece5caabb8a83986c729c74e34ed",
+          "to": "0x8d6D833d838875629b8668Afbc4116cC046Be602",
+          "usdt": "0.02"
+        },
+        "render": {
+          "startedAt": "2026-12-06T20:28:54.073Z",
+          "status": 200,
+          "receipt": {
+            "txHash": "0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c",
+            "paymentTx": "0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969",
+            "scheme": "exact",
+            "licenceId": "1",
+            "amount": "20000",
+            "token": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+            "format": "9:16",
+            "renderHash": "0xb8dd61d909524a1f19d08ea62b8d7c98cf05fdb1e86d1525a804266c77235ce3",
+            "promptHash": "0x7e68025cda60f33bf7d9d9647b57891def6f7271a1f64d34dbe4cf17667c9b60",
+            "label": "self-paid",
+            "payer": "0x8d6D833d838875629b8668Afbc4116cC046Be602",
+            "creator": "0x68343Aa0598b7FCAA102769D172e59cdDfae10f2",
+            "selfAgentId": "269",
+            "erc8004AgentId": "10303",
+            "renderer": "gemini:gemini-2.5-flash-image",
+            "renderCostUsd": "0.0388",
+            "media": "image",
+            "contentLabel": "AI-generated · licensed likeness"
+          },
+          "checks": {
+            "settleDirectTagged": true,
+            "facilitatorPayment": "success"
+          }
+        }
+      }
     }
   },
   "altana": {

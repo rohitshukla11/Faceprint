@@ -7,16 +7,10 @@
 import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { api } from "./api";
+import { CHAIN_NAME } from "./config";
 
-export type Profile = { address: Address; name: string; niche: string; bio: string; face: string; card: string; synthetic: boolean; key?: string };
+export type Profile = { address: Address; name: string; niche: string; bio: string; face: string; card: string; synthetic: boolean };
 
-/**
- * Licences registered for a synthetic persona from another account (the author's, on mainnet): licence id → persona
- * key, from deployments/<net>.json licences[].persona at build time. They are listed under the persona, first.
- */
-export const PERSONA_LICENCES: Record<string, string> = (() => {
-  try { return JSON.parse(process.env.NEXT_PUBLIC_PERSONA_LICENCES || "{}"); } catch { return {}; }
-})();
 
 export const SYNTHETIC_NOTE = "Synthetic demo creator: AI-generated face, not a real person";
 
@@ -33,7 +27,6 @@ export const OWNER: Profile = {
 export const SYNTHETIC: Profile[] = [
   {
     address: "0x84278A4a70e93E2a3A37E91239eC7e425664779B",
-    key: "asha",
     name: "Asha",
     niche: "Lifestyle & food",
     bio: "Lifestyle and food creator: cafés, home cooking and weekend trips.",
@@ -43,7 +36,6 @@ export const SYNTHETIC: Profile[] = [
   },
   {
     address: "0x8f91811e661e1338548c33f15211Ad973DD85DFB",
-    key: "maya",
     name: "Maya Lindqvist",
     niche: "Fitness",
     bio: "Fitness coach: training, activewear and healthy routines.",
@@ -53,7 +45,8 @@ export const SYNTHETIC: Profile[] = [
   },
 ];
 
-export const CREATORS: Profile[] = [OWNER, ...SYNTHETIC];
+/** Mainnet features the author's own licence only; the synthetic demo creators are Sepolia accounts. */
+export const CREATORS: Profile[] = CHAIN_NAME === "celo" ? [OWNER] : [OWNER, ...SYNTHETIC];
 const byAddress = new Map(CREATORS.map((p) => [p.address.toLowerCase(), p]));
 
 export const profileOf = (a?: string | null) => (a ? byAddress.get(a.toLowerCase()) : undefined);
@@ -85,34 +78,18 @@ export type CreatorEntry = { profile: Profile; licences: Licence[]; active?: Lic
 
 export const isActive = (l: Licence) => !l.revoked && l.expiry * 1000 > Date.now() && l.renderCount < l.renderCap;
 
-/**
- * Every demo creator with their licences from the chain (via the service); `active` is the one brands can use.
- * Persona licences come first (the featured creator); a synthetic account with no licences here is left out.
- */
+/** Every demo creator with their licences from the chain (via the service); `active` is the one brands can use. */
 export function useCreators() {
   const [entries, setEntries] = useState<CreatorEntry[]>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     let cancelled = false;
-    Promise.all(CREATORS.map(async (profile) => ({ profile, licences: (await api<{ licences: Licence[] }>(`/creator/${profile.address}/licences`)).licences })))
-      .then((fetched) => {
-        const entry = (profile: Profile, licences: Licence[]): CreatorEntry =>
-          ({ profile, licences, active: licences.filter(isActive).sort((a, b) => Number(b.id) - Number(a.id))[0] });
-        const out: CreatorEntry[] = [];
-        for (const key of new Set(Object.values(PERSONA_LICENCES))) {
-          const base = SYNTHETIC.find((p) => p.key === key);
-          const from = fetched.find((f) => f.licences.some((l) => PERSONA_LICENCES[l.id] === key));
-          if (!base || !from) continue;
-          const licences = from.licences.filter((l) => PERSONA_LICENCES[l.id] === key);
-          out.push(entry({ ...base, address: from.profile.address, bio: `${base.bio} Licence registered from the project author's account.` }, licences));
-        }
-        for (const f of fetched) {
-          const licences = f.licences.filter((l) => !PERSONA_LICENCES[l.id]);
-          if (f.profile.synthetic && !licences.length) continue;
-          out.push(entry(f.profile, licences));
-        }
-        if (!cancelled) setEntries(out);
-      })
+    Promise.all(CREATORS.map(async (profile) => {
+      const { licences } = await api<{ licences: Licence[] }>(`/creator/${profile.address}/licences`);
+      const active = licences.filter(isActive).sort((a, b) => Number(b.id) - Number(a.id))[0];
+      return { profile, licences, active };
+    }))
+      .then((e) => { if (!cancelled) setEntries(e); })
       .catch((e) => { if (!cancelled) setError((e as Error).message); });
     return () => { cancelled = true; };
   }, []);
