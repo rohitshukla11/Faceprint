@@ -69,3 +69,23 @@ re-reads for up to 9 s before giving up.
 
 **Pending:** the real run (Gemini synthetic reference face → one 9:16 running ad, cost
 per image printed) needs `GEMINI_API_KEY` in `.env`.
+
+## D. Brand tab on the creator's own licence, Altana session at 0.2 USDC/day, 6 Dec 2026
+
+The account's Altana wallet re-granted the brand agent's session key with the
+same allowlist (`USDC.approve` + `FaceprintRegistry.pay`): 0.2 USDC per day,
+until 9 Dec 2026 16:39 UTC, relay fees up to 5 CELO per day
+([grant](https://celo-sepolia.blockscout.com/tx/0x73c96261984575f81466a1e54f548dbc3c0787d259f6ca979801148d8a60827a), 0.181 CELO).
+Then one image and one video from the Brand tab (Playwright, real Gemini), on
+licence #10: Rohit Shukla's own face, his photo uploaded with his signed consent
+([licence](https://celo-sepolia.blockscout.com/tx/0xea19a3dd7dadffb0fae79e2f9f25de0d0d86ed12dca8b945ab31b181f07742e5)).
+
+| Render | Paid from the session | Settled | Cost | Label |
+|---|---|---|---|---|
+| Image 9:16, 0.02 USDC | [pay](https://celo-sepolia.blockscout.com/tx/0xb2054fbc87ec566ca246ad77a4f479d8d4b18c6a3c75395b1631d3fd88344f4b) | [settle](https://celo-sepolia.blockscout.com/tx/0xe931298893c7de9a3fd60a5be6d1a0f5c47b72e59bad676fb3416f985f68fd45) | $0.0388 gemini-2.5-flash-image | self-paid |
+| Video 4 s 9:16, 0.06 USDC | [pay](https://celo-sepolia.blockscout.com/tx/0xdbbf41065d182b840d6e127331e3144c912db345a290822edb6bd021800d34fc) | [settle](https://celo-sepolia.blockscout.com/tx/0x4d3071e66a5871731a31b221da723447a25f07532089a21f2a53ddcb8959856b) | $0.0388 first frame + $0.278 gemini-omni-1.2-flash | self-paid, "AI-generated · licensed likeness" |
+
+The label is **self-paid** because the brand account and the creator are the
+same wallet. Each session payment cost 0.189 CELO in relay fees; the relay
+wants about 0.41 CELO in the wallet before it accepts a payment.
+

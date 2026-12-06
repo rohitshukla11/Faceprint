@@ -82,7 +82,7 @@ test("brand tab: managed agent with Self ID, ERC-8004, live session, budget, lab
   await expect(page.getByTestId("self-status")).toContainText("Self agent #269");
   await expect(page.getByTestId("erc8004-status")).toContainText("#1231");
   await expect(page.getByTestId("session-live")).toContainText("FaceprintRegistry.pay");
-  await expect(page.getByTestId("budget")).toContainText(/of 0\.1 USDC/);
+  await expect(page.getByTestId("budget")).toContainText(/of 0\.2 USDC/);
   await expect(page.getByTestId("receipts")).toContainText("paid by brand");
   // the brief: licence cards, not a raw licence number; revoked ones greyed and not selectable
   await expect(page.getByTestId("render-licence")).toHaveCount(0);
@@ -142,7 +142,7 @@ test("brand: request a render, live steps, paid by brand", async ({ page }) => {
   await page.getByTestId("request-render").click();
   const steps = page.getByTestId("steps");
   for (const s of ["self", "quote", "pay", "render", "receipt"]) await expect(steps.locator(`[data-step="${s}"]`)).toHaveAttribute("data-state", "ok", { timeout: 180_000 });
-  await expect(page.getByTestId("render-label")).toHaveText("paid by brand");
+  await expect(page.getByTestId("render-label")).toHaveText(/^(paid by brand|self-paid)$/);
   await page.screenshot({ path: `${SHOTS}brand-render.png`, fullPage: true });
 });
 
@@ -163,11 +163,14 @@ test("brand: request a video, live steps incl. generating video, labelled clip, 
   const steps = page.getByTestId("steps");
   for (const s of ["self", "quote", "pay", "render", "video", "receipt"]) await expect(steps.locator(`[data-step="${s}"]`)).toHaveAttribute("data-state", "ok", { timeout: 180_000 });
   await expect(page.getByTestId("render-video")).toContainText("AI-generated · licensed likeness");
-  await expect(page.getByTestId("render-label")).toHaveText("paid by brand");
+  await expect(page.getByTestId("render-label")).toHaveText(/^(paid by brand|self-paid)$/);
   await page.screenshot({ path: `${SHOTS}brand-video.png`, fullPage: true });
   const renderHash = (await page.getByTestId("render-result").locator('a[href^="/verify?q="]').getAttribute("href"))!.split("=")[1]!;
-  await page.goto(`/verify?q=${renderHash}`);
-  await expect(page.getByTestId("verify-media")).toContainText("AI-generated · licensed likeness");
+  // the receipt is indexed a few seconds after settlement: reload until the verify page finds it
+  await expect(async () => {
+    await page.goto(`/verify?q=${renderHash}`);
+    await expect(page.getByTestId("verify-media")).toContainText("AI-generated · licensed likeness", { timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
   await expect(page.getByTestId("verify-result")).toContainText("video, 9:16, 4 s");
   await page.screenshot({ path: `${SHOTS}verify-video.png`, fullPage: true });
 });
@@ -177,7 +180,7 @@ test("brand: over the daily cap, the account blocks the agent's pay", async ({ p
   await injectWallet(page, "USER_PRIVATE_KEY", { altanaAdminKeyName: "BRAND_ALTANA_ADMIN_KEY" });
   await connectAndSignIn(page);
   await page.getByTestId("tab-brand").click();
-  await expect(page.getByTestId("budget")).toContainText(/(0\.1|0\.0[89]) USDC of 0\.1 USDC/);
+  await expect(page.getByTestId("budget")).toContainText(/USDC of 0\.2 USDC/);
   await page.getByTestId(`use-licence-${RENDER_LICENCE}`).click();
   await page.getByTestId("request-render").click();
   const steps = page.getByTestId("steps");

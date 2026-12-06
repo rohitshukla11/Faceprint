@@ -78,6 +78,28 @@ The same account uses both tabs.
 **Try as anonymous bot** (on the landing page and the Brand tab): an agent with
 no Self ID is refused before any 402.
 
+## Recording the over-cap block
+
+The brand agent's session allows 0.2 USDC per UTC day (00:00 UTC is 05:30 IST),
+until 9 Dec 2026 16:39 UTC. Payments under the previous 0.1 session on the same
+key count against the same day: on 6 Dec the account refuses anything above
+0.06 more, while the dashboard's "Spent today" tile (the new session's own
+counter) shows 0.08 of 0.2. Trust the account: quotes for 0.06 pass, 0.08 is refused.
+
+| UTC day | Spent | Left | What shows the block on camera |
+|---|---|---|---|
+| 6 Dec (until 05:30 IST on 7 Dec) | 0.14 (0.06 earlier, then the 0.02 + 0.06 proof run) | **0.06** | One video on #10 (0.06) goes through; the next request, even a 0.02 image, fails at **pay** with `spend_limit_exceeded`. Or ask for two videos: the second is blocked. |
+| 7, 8 and 9 Dec | 0 | 0.2 a day | At 0.02 per image and 0.06 per video on #10: e.g. 7 images + 1 video = 0.20; anything more that day is blocked. |
+
+The full set of 10 images and 5 videos on #10 costs 0.50 USDC, so it spans three
+UTC days (7, 8, 9 Dec) before the session expires.
+
+**CELO.** Each payment costs about 0.19 CELO of relay fees from the Altana wallet
+(`0xe17446C4bF00c53E961B1Cfbd3115f263282eecC`), and the relay only accepts a
+payment while the wallet holds about 0.41 CELO. A blocked payment costs nothing:
+the account refuses it at the quote. Plan about 0.2 CELO per payment plus a
+0.45 CELO floor.
+
 ## Verify page
 
 `/verify?q=<settle tx hash | renderHash>` shows the on-chain receipt:
@@ -98,7 +120,7 @@ artifact.
 pnpm --filter @faceprint/web test:e2e                # anon refusal, verify, brand tab (read-only)
 E2E_SEND=1 pnpm --filter @faceprint/web test:e2e     # + creator licence, consent upload, revoke (Sepolia txs)
 E2E_RENDER=1 pnpm --filter @faceprint/web test:e2e   # + brand render paid from the Altana session
-E2E_OVERCAP=1 pnpm --filter @faceprint/web test:e2e  # + the account blocks the pay once the day's cap is spent
+E2E_OVERCAP=1 pnpm --filter @faceprint/web test:e2e  # + the account blocks the pay once the day's cap is spent; see "Recording the over-cap block"
 ```
 
 Screenshots: `docs/screenshots/`.
