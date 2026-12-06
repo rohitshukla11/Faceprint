@@ -13,7 +13,7 @@ Status as of 7 Dec 2026, so every claim matches what runs:
   - brand agent is Self #269; a second agent of the same person is Self #284;
   - licence #1 registered;
   - the brand agent funded with USDT;
-  - one x402 `exact` image render is in progress; see "Mainnet evidence".
+  - one real image paid with x402 `exact` through the Celo facilitator, then a tagged `settleDirect` to the creator (receipt #1, **self-paid**).
 - **Celo Sepolia:**
   - the full flow, including the Altana session (grant, pay, over-cap refusal, revoke) and the per-human limit demo.
 - **Altana on mainnet:** not run yet.
@@ -71,7 +71,7 @@ Self Agent ID decides who is served, before any price is quoted:
 - Only then the 402: x402 v2 "exact" in USDT through the Celo facilitator, paid from the agent's Self key, then a tagged FaceprintRegistry.settleDirect pays the creator.
 
 Self agent IDs (Celo mainnet): #269 (brand agent), #284 (second agent of the same person, used for the per-human limit).
-x402 transaction hash (mainnet): PENDING, to be added after the render (see docs/MAINNET-EVIDENCE.md). On Sepolia: facilitator settle 0x251b2f255d82996fde89ecbfd5b9881af249e31b51d1501fd6509e7d381d4695, settleDirect 0x0e05f578d08141056383b52afc45923222782e0d3cf3e2fb20b5d6cb0980f2ee.
+x402 transaction hash (mainnet): facilitator payment 0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b (0.02 USDT, agent #269 → PayTo 0x245C…9A56), then settleDirect 0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245 (receipt #1, real Gemini image, self-paid: the creator is the agent's own human). On Sepolia: facilitator settle 0x251b2f255d82996fde89ecbfd5b9881af249e31b51d1501fd6509e7d381d4695, settleDirect 0x0e05f578d08141056383b52afc45923222782e0d3cf3e2fb20b5d6cb0980f2ee.
 ```
 
 ## How it uses Altana (Altana track details)
@@ -172,7 +172,8 @@ Likeness, the same idea, exists on other chains. Faceprint is its Celo build and
 | Licence #1, the account holder's own face, with consent | [0x392b…d5ab](https://celo.blockscout.com/tx/0x392ba8298a9a44bc039e67e888db3636449ce794e5cd62ff3dccdfd01b68d5ab) |
 | 0.02 USDT to the brand agent's Self key | [0x8478…f53e](https://celo.blockscout.com/tx/0x84789bc573a8237559253e556e9ec73ad223f906b4a7049d514de9ecca4af53e) |
 | Service approves the registry for `settleDirect` | [0x1582…97df](https://celo.blockscout.com/tx/0x1582f5518e7c139117bb65d45760ad3e997a5af1afa1ff8f501e79098ae697df) |
-| x402 `exact` image: facilitator payment + `settleDirect` | pending |
+| x402 `exact` image: facilitator payment, 0.02 USDT (untagged: the facilitator adds no tag) | [0x6891…933b](https://celo.blockscout.com/tx/0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b) |
+| `settleDirect`: receipt #1, real image, **self-paid** | [0xe171…e245](https://celo.blockscout.com/tx/0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245) |
 
 Self Agent ID registrations (Self relayer): #269 and #284, both under the account
 holder `0x6834…10f2`.
@@ -185,7 +186,7 @@ holder `0x6834…10f2`.
 - **Payout wallet on Celo** (*you*).
 - **Founder and/or project handles on X** (*you*).
 - **Follow @Celo and @CeloDevs on X** (*you*).
-- **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today every mainnet render is self-paid (the creator's own brand agent); say so unless an independent user has paid.
+- **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today the one mainnet render is self-paid (the creator's own brand agent); say so unless an independent user has paid.
 - **Region** (optional, *you*).
-- **Logo, walkthrough video URL, demo URL, screenshots** (*you*). Screenshots are in `docs/screenshots/` (landing.png, brand-tab.png, verify-video.png). There is no hosted demo yet.
+- **Logo, walkthrough video URL, demo URL, screenshots** (*you*). Screenshots are in `docs/screenshots/` (landing.png, brand-tab.png, verify-mainnet.png: the mainnet receipt). There is no hosted demo yet.
 - **Public X post** (required for the Self track): a post from a team member with what you built, a demo clip and the repo link, tagging @selfxyz and @Celo.

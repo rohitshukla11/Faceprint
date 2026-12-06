@@ -12,8 +12,9 @@ There is one user account type: the same wallet can license its own face
 
 > Status: contract (registry v2) on Celo Sepolia; render service, brand agent
 > CLI, dashboard and Sepolia demo implemented (synthetic faces only). On Celo
-> mainnet: FaceprintRegistry `0xdd89ee7a92155fcde9a28b10f592f046ed1b4773`, and
-> faceprint-service is ERC-8004 agent #10302 ([docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
+> mainnet: FaceprintRegistry `0xdd89ee7a92155fcde9a28b10f592f046ed1b4773`,
+> faceprint-service is ERC-8004 agent #10302, and one real image was paid with
+> x402 `exact` and settled to the creator (self-paid; [docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
 
 ## Layout
 
@@ -74,6 +75,19 @@ any other file sends a transaction or imports the Altana SDK. No
 
 Payment amounts are always token atomic units. The payment token is USDC on
 Celo Sepolia and USDT on Celo mainnet (`packages/chain/src/networks.ts`).
+
+## Known limitations
+
+- **`exact` path: payment before `settleDirect`.** With standard x402 `exact`, the
+  Celo facilitator moves the agent's payment to the service before the service
+  calls `FaceprintRegistry.settleDirect` to pay the creator. If `settleDirect`
+  fails (for example, the licence is revoked in between), the agent has paid
+  and the creator is not paid automatically. Today the service answers 502
+  `settle_failed` with the payment tx; refund or retry is the next step. The
+  escrow path (Altana session → `FaceprintRegistry.pay`) does not have this gap:
+  a job that is not settled can be refunded to the payer from the registry.
+- The Celo facilitator does not add an ERC-8021 tag to its settlement tx; every
+  transaction Faceprint sends is tagged.
 
 ## What's next
 

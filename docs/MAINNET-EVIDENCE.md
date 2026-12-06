@@ -47,4 +47,17 @@ brand agent (Self #269) belongs to the same person, so the receipt is labelled
 | 0.02 USDT to the brand agent's Self key `0x8d6D…e602` (Self #269; the x402 payer) | user | [0x8478…f53e](https://celo.blockscout.com/tx/0x84789bc573a8237559253e556e9ec73ad223f906b4a7049d514de9ecca4af53e) |
 | Service approves the registry to forward USDT (`settleDirect`), once | service `0x245C…9A56` | [0x1582…97df](https://celo.blockscout.com/tx/0x1582f5518e7c139117bb65d45760ad3e997a5af1afa1ff8f501e79098ae697df) |
 | Reference photo uploaded with a consent signed by the creator's wallet | — | no transaction |
-| Render: Self check passed, 402 issued, EIP-3009 authorization signed | — | **stopped**: Gemini refused the API key (502 `render_failed`) before the payment was settled, so no USDT moved. Pending a valid key. |
+| First attempt: Self check passed, 402 issued, EIP-3009 authorization signed | — | Gemini refused the (revoked) API key, 502 `render_failed`, before the payment was settled: the authorization was never submitted and no USDT moved |
+| Retry with a new key: x402 `exact`, the Celo facilitator moves 0.02 USDT from the agent's Self key to the service (PayTo) | facilitator `0x0d74…FB48` | [0x6891…933b](https://celo.blockscout.com/tx/0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b) (untagged: the facilitator does not add tags) |
+| Real image, gemini-2.5-flash-image ($0.0388); `settleDirect` pays the creator, `RenderSettled` receipt #1 | service | [0xe171…e245](https://celo.blockscout.com/tx/0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245) |
+
+Receipt #1: licence #1, payer `0x8d6D…e602` (Self #269's key), 0.02 USDT, 9:16,
+renderHash `0x21d69739141f24768b742c654bbe42b9fddbec8c0bf3c56bf86184e88a0a8c59`.
+The Verify page (dashboard on mainnet) shows it as "Licensed and paid", attribution
+tag verified, **self-paid** ([screenshot](screenshots/verify-mainnet.png)). The
+service labels it self-paid because the agent's Self human is the creator; the
+on-chain `selfPaid` flag is false because it only compares the payer address
+(the agent's Self key) with the creator's wallet.
+
+`verify:tx`: licence, funding, approve and `settleDirect` succeeded and carry
+`celo_ec48d82b2245`; the facilitator's payment succeeded with no tag.

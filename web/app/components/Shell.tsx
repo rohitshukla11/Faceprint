@@ -184,7 +184,7 @@ export function Footer() {
         </div>
         <div className="bot">
           <span><a href="/#how">How it works</a><a href="/creators">Creators</a><a href="/dashboard">Dashboard</a><a href="/verify">Verify</a></span>
-          <span>Faceprint · Celo Sepolia demo · synthetic creators are labelled</span>
+          <span>Faceprint · {CHAIN_NAME === "celo" ? "Celo mainnet" : "Celo Sepolia demo"} · synthetic creators are labelled</span>
         </div>
       </div>
     </footer>

@@ -23,7 +23,7 @@ import { publicClientFor, walletFromEnv, type ChainName } from "../src/chains.js
 import { agentWalletDomain, agentWalletTypes, caip10, fromDataUri, identityRegistryAbi, registeredAgentId, registrationRecord, toDataUri, type AgentRegistration } from "../src/erc8004.js";
 import { NETWORKS } from "../src/networks.js";
 import { getAttributionCode, tagData, writeTagged } from "../src/tagged.js";
-import { addressOf, confirmTagged, key, loadEnv, readDeployments, txUrl, writeDeployments } from "./lib.js";
+import { addressOf, confirmTagged, key, loadEnv, loadUserKey, readDeployments, txUrl, writeDeployments } from "./lib.js";
 
 const REPO = "https://github.com/rohitshukla11/Faceprint";
 
@@ -89,6 +89,7 @@ export const AGENTS: AgentDef[] = [
 const name = loadEnv();
 const net = NETWORKS[name];
 const argv = process.argv;
+if (!process.env.USER_PRIVATE_KEY && process.argv.some((a) => a.startsWith("--only=") && a.includes("brand-agent"))) loadUserKey();
 const send = argv.includes("--send");
 const mode = argv.includes("--rename") ? "rename" : argv.includes("--link") ? "link" : argv.includes("--adopt") ? "adopt" : argv.includes("--set-wallet") ? "set-wallet" : send ? "send" : "dry-run";
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
