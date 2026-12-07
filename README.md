@@ -3,7 +3,7 @@
 **Creators license their face to AI agents on standing terms, and verified agents pay per render, on Celo.**
 
 - Live app: https://faceprint.onrender.com (agents call `https://faceprint.onrender.com/api/render`)
-- Demo video: [VIDEO_URL]
+- Demo video: https://x.com/rohitshukla556/status/2129821599859953784
 - Repo: https://github.com/rohitshukla11/Faceprint
 - Loops project: [LOOPS_URL]
 
