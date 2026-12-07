@@ -87,8 +87,8 @@ facilitator's payment succeeded with no tag.
 
 A video under licence #1 costs 0.06 USDT (0.02 × 3). The account topped up
 with a swap, then funded agent #269's Self key. The script recorded this
-under `exactRender.runs.demo-video`. The render itself happens in the demo
-video.
+under `exactRender.runs.demo-video`. The render itself happened in the demo
+video: receipt #4, below.
 
 | Step | From | Transaction |
 |---|---|---|
@@ -97,6 +97,22 @@ video.
 | 0.06 USDT to the brand agent's Self key `0x8d6D…e602` (Self #269) | user | [0x4838…a2a1](https://celo.blockscout.com/tx/0x48386daed47a0ae74e926e683f6cf6f6802972b957b958e2471dbf172189a2a1) |
 
 `verify:tx`: all three succeeded and carry `celo_ec48d82b2245`.
+
+### Receipt #4: the demo video, 7 Dec 2026
+
+Recorded for the demo video on the live site, with video switched on for the
+recording. The brand agent (Self #269), adopted by the live service, paid
+from its own key.
+
+| Step | From | Transaction |
+|---|---|---|
+| x402 `exact`: the Celo facilitator moves 0.06 USDT (0.02 × 3) from the agent's Self key to the service | facilitator | [0x6654…e024](https://celo.blockscout.com/tx/0x6654e259729f410159eea4075e30ad57a890a468d583e63a7bfe3ef76edde024) (untagged) |
+| Real 4-second video (gemini-omni-1.2-flash; first frame gemini-2.5-flash-image); `settleDirect` pays the creator, receipt #4 | service | [0x13ad…2afa](https://celo.blockscout.com/tx/0x13ad0be21db4e75513427f2d06c1692f1664585c4697bbec0ce91cea0b582afa) |
+
+Receipt #4: licence #1, 0.06 USDT, video, renderHash `0x49c218e8aab21e69a54865f435ab9b6ef7f885e9be03c8843d4c2898a1dea60f`, labelled
+**self-paid** and "AI-generated · licensed likeness". Check it at
+https://faceprint.onrender.com/verify?q=0x49c218e8aab21e69a54865f435ab9b6ef7f885e9be03c8843d4c2898a1dea60f.
+`verify:tx`: `settleDirect` carries `celo_ec48d82b2245`.
 
 ## Altana track: brand agent pays from an Altana session, 6 Dec 2026
 

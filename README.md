@@ -47,7 +47,7 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 - Self decides who is served. With no Self signature, the answer is 403 and no 402 is issued. Code: [service/src/app.ts](service/src/app.ts) (`POST /render`) and [service/src/self.ts](service/src/self.ts).
 - The daily limit belongs to the person, not the agent. Self #269 and #284 belong to the same human and share one count ([quota demo](docs/demo/quota-demo.txt)).
 - If an agent names an ERC-8004 identity, the same human must own it.
-- Mainnet: Self #269 signed every paid request. Two images were paid with x402 `exact` (receipts #1 and #3; #3 went through the live site), and one through the Altana session (receipt #2). See [Mainnet evidence](#mainnet-evidence).
+- Mainnet: Self #269 signed every paid request. Three renders were paid with x402 `exact` (receipts #1, #3 and #4; #3 and #4 went through the live site, #4 is a video), and one image through the Altana session (receipt #2). See [Mainnet evidence](#mainnet-evidence).
 
 ### Altana Smart Agentic Wallets
 
@@ -75,6 +75,7 @@ Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-
 | Receipt #2: `settle` from escrow | [0x42cd…6908](https://celo.blockscout.com/tx/0x42cdf9df5eb1eb492ddc93ac6104fa4158b9f7af03c6b148b597383add9f6908) |
 | 0.06 USDT video over the 0.05 cap: blocked, `spend_limit_exceeded` | no transaction |
 | Altana session revoke; the next payment was blocked | [0x6fc4…3f89](https://celo.blockscout.com/tx/0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89) (untagged) |
+| Receipt #4, video, through the live site: x402 `exact` 0.06 USDT, then `settleDirect` | [0x6654…e024](https://celo.blockscout.com/tx/0x6654e259729f410159eea4075e30ad57a890a468d583e63a7bfe3ef76edde024) (untagged) · [0x13ad…2afa](https://celo.blockscout.com/tx/0x13ad0be21db4e75513427f2d06c1692f1664585c4697bbec0ce91cea0b582afa) |
 | Receipt #3, through the live site: x402 `exact`, then `settleDirect` | [0x8fdf…5969](https://celo.blockscout.com/tx/0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969) (untagged) · [0x7311…0b6c](https://celo.blockscout.com/tx/0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c) |
 
 Every transaction Faceprint sends carries `celo_ec48d82b2245` (ERC-8021), checked with `verify:tx`. A few carry no tag because other parties send them:
@@ -132,7 +133,7 @@ To pay for real, swap `--pay quote` for `--pay exact` and add `ATTRIBUTION_CODE=
 
 - The per-human limit is 10 renders a day, shared by all of one person's agents.
 - The public site also caps real images at 20, and $1, a day.
-- Video is off on the public site.
+- Video is off on the public site except for demos.
 
 ### c. Locally (no keys needed)
 
@@ -219,7 +220,7 @@ flowchart LR
 - **`exact` path: payment before `settleDirect`.** With standard x402 `exact`, the Celo facilitator moves the agent's payment to the service first. Then the service calls `FaceprintRegistry.settleDirect` to pay the creator. If `settleDirect` fails (for example, the licence was revoked in between), the agent has paid and the creator is not paid automatically. Today the service answers 502 `settle_failed` with the payment transaction, and refund or retry is manual. The escrow path (Altana session → `FaceprintRegistry.pay`) has no such gap: an unsettled job can be refunded to the payer from the registry.
 - The Celo facilitator adds no ERC-8021 tag to its settlement transaction.
 - All mainnet renders so far are self-paid.
-- Video is off on the public site, because a real video costs about $0.32 in model fees.
+- Video is off on the public site except for demos, because a real video costs about $0.32 in model fees against 0.06 USDT earned (receipt #4 was the demo video).
 
 ## What's next
 

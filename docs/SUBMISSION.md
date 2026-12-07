@@ -15,6 +15,7 @@ Status as of 7 Dec 2026, so every claim matches what runs:
   - the brand agent funded with USDT;
   - one real image paid with x402 `exact` through the Celo facilitator, then a tagged `settleDirect` to the creator (receipt #1, **self-paid**);
   - on 7 Dec, a second `exact` image through the live site, `https://faceprint.onrender.com/api` (receipt #3, **self-paid**).
+  - on 7 Dec, a real 4-second **video** (Gemini Omni Flash) through the live site's Brand tab: 0.06 USDT by x402 `exact` (receipt #4, **self-paid**).
 - **Celo Sepolia:**
   - the full flow, including the Altana session (grant, pay, over-cap refusal, revoke) and the per-human limit demo.
 - **Altana on mainnet:** done.
@@ -26,7 +27,7 @@ Status as of 7 Dec 2026, so every claim matches what runs:
 - **Labels:** renders where the brand and the creator are the same person are labelled **self-paid**.
 - **Live:** https://faceprint.onrender.com (website and API on one origin; agents call `/api/render`).
   - faceprint-service's ERC-8004 record (#10302) lists the endpoint `https://faceprint.onrender.com/api` ([setAgentURI](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c)).
-  - Real images are on, capped at $1 a day; video is off on the public site.
+  - Real images are on, capped at $1 a day; video is off on the public site except for demos.
   - The featured creator is licence #1: the account holder's own face. Their reference photo was uploaded to the live site with a fresh consent signed by their wallet (no transaction).
 
 ---
@@ -89,7 +90,7 @@ Self Agent ID decides who is served, before any price is quoted:
 - Only then the 402: x402 v2 "exact" in USDT through the Celo facilitator, paid from the agent's Self key, then a tagged FaceprintRegistry.settleDirect pays the creator.
 
 Self agent IDs (Celo mainnet): #269 (brand agent), #284 (second agent of the same person, used for the per-human limit).
-x402 transaction hash (mainnet): facilitator payment 0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b (0.02 USDT, agent #269 → PayTo 0x245C…9A56), then settleDirect 0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245 (receipt #1, real Gemini image, self-paid: the creator is the agent's own human). Through the live site, https://faceprint.onrender.com/api (7 Dec): facilitator payment 0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969, settleDirect 0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c (receipt #3, self-paid). On Sepolia: facilitator settle 0x251b2f255d82996fde89ecbfd5b9881af249e31b51d1501fd6509e7d381d4695, settleDirect 0x0e05f578d08141056383b52afc45923222782e0d3cf3e2fb20b5d6cb0980f2ee.
+x402 transaction hash (mainnet): facilitator payment 0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b (0.02 USDT, agent #269 → PayTo 0x245C…9A56), then settleDirect 0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245 (receipt #1, real Gemini image, self-paid: the creator is the agent's own human). Through the live site, https://faceprint.onrender.com/api (7 Dec): facilitator payment 0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969, settleDirect 0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c (receipt #3, self-paid). Video through the live site: facilitator payment 0x6654e259729f410159eea4075e30ad57a890a468d583e63a7bfe3ef76edde024 (0.06 USDT), settleDirect 0x13ad0be21db4e75513427f2d06c1692f1664585c4697bbec0ce91cea0b582afa (receipt #4, real video, self-paid). On Sepolia: facilitator settle 0x251b2f255d82996fde89ecbfd5b9881af249e31b51d1501fd6509e7d381d4695, settleDirect 0x0e05f578d08141056383b52afc45923222782e0d3cf3e2fb20b5d6cb0980f2ee.
 ```
 
 ## How it uses Altana (Altana track details)
@@ -221,6 +222,8 @@ Likeness, the same idea, exists on other chains. Faceprint is its Celo build and
 | 7 Dec, live site: 0.02 USDT to the brand agent's Self key | [0x7a5f…34ed](https://celo.blockscout.com/tx/0x7a5f2026221c797963ee3df7826b9c4d39a3ece5caabb8a83986c729c74e34ed) |
 | 7 Dec, live site: x402 `exact`, facilitator payment 0.02 USDT (untagged) | [0x8fdf…5969](https://celo.blockscout.com/tx/0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969) |
 | 7 Dec, live site: `settleDirect`: receipt #3, real image, **self-paid** | [0x7311…0b6c](https://celo.blockscout.com/tx/0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c) |
+| 7 Dec, live site: x402 `exact`, facilitator payment 0.06 USDT for a video (untagged) | [0x6654…e024](https://celo.blockscout.com/tx/0x6654e259729f410159eea4075e30ad57a890a468d583e63a7bfe3ef76edde024) |
+| 7 Dec, live site: `settleDirect`: receipt #4, real video, **self-paid** | [0x13ad…2afa](https://celo.blockscout.com/tx/0x13ad0be21db4e75513427f2d06c1692f1664585c4697bbec0ce91cea0b582afa) |
 
 Self Agent ID registrations (Self relayer): #269 and #284, both under the account
 holder `0x6834…10f2`.
@@ -233,7 +236,7 @@ holder `0x6834…10f2`.
 - **Payout wallet on Celo** (*you*).
 - **Founder and/or project handles on X** (*you*).
 - **Follow @Celo and @CeloDevs on X** (*you*).
-- **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today all three mainnet renders are self-paid (the creator's own brand agent; two x402 exact, one through the live site, and one Altana session); say so unless an independent user has paid.
+- **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today all four mainnet renders are self-paid (the creator's own brand agent; two x402 exact, one through the live site, and one Altana session); say so unless an independent user has paid.
 - **Region** (optional, *you*).
 - **Logo and walkthrough video URL** (*you*). The README has `[VIDEO_URL]` and `[LOOPS_URL]` placeholders to replace.
 - **Screenshots**: in `docs/screenshots/`, as shown in the README: sepolia-creators.png, sepolia-brand-workspace.png, sepolia-creator-profile.png (Celo Sepolia), verify-mainnet.png (mainnet receipt #1), render-run-your-city.png (a real render). Demo URL: https://faceprint.onrender.com (filled in above).
