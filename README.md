@@ -47,7 +47,7 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 **Why Self, not an API key.** An API key identifies a customer account. Anyone can open ten of them, and the key says nothing about who is behind it. Licensing a real person's face needs more:
 - **A real, accountable person behind each order.** Self proves the agent's human is an adult who passes OFAC, before any price is quoted and before the face is used.
 - **Limits per person, not per agent.** The daily limit is keyed on Self's unique-person ID, so a second agent of the same person shares it (#269 and #284 share one count).
-- **No signup and no personal data.** The service never sees a name or passport data. It keeps only the Self agent ID, its owner's wallet address and the anonymous per-person ID. Any agent with a Self Agent ID can call the API directly, with no key to hand out or revoke.
+- **No signup and no personal data stored.** The service asks for no name or passport data: it uses only the age and OFAC results. It keeps only the Self agent ID, its owner's wallet address and the anonymous per-person ID. Any agent with a Self Agent ID can call the API directly, with no key to hand out or revoke.
 
 - Self decides who is served. With no Self signature, the answer is 403 and no 402 is issued. Code: [service/src/app.ts](service/src/app.ts) (`POST /render`) and [service/src/self.ts](service/src/self.ts).
 - The daily limit belongs to the person, not the agent. Self #269 and #284 belong to the same human and share one count ([quota demo](docs/demo/quota-demo.txt)).
