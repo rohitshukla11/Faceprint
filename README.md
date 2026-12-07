@@ -2,6 +2,8 @@
 
 **Creators license their face to AI agents on standing terms, and verified agents pay per render, on Celo.**
 
+**Why a session key (Altana).** A brand's agent licenses faces with the brand's money but never holds it. The brand's Altana wallet grants the agent a session key that can spend at most 0.05 USDT a day, can call only `USDT.approve` and `FaceprintRegistry.pay`, and expires in 24 hours. Altana refuses anything over the cap or to any other contract, and the brand revokes the key in one transaction. Without it, the brand would have to give its agent a funded key with no limit, or approve every render by hand.
+
 - Live app: https://faceprint.onrender.com (agents call `https://faceprint.onrender.com/api/render`)
 - Demo video: https://x.com/rohitshukla556/status/2129821599859953784
 - Repo: https://github.com/rohitshukla11/Faceprint
@@ -58,7 +60,9 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 
 - The brand agent never holds the brand's funds. The brand's Altana wallet grants it a session key that can only call `USDT.approve` + `FaceprintRegistry.pay`, under a daily cap and an expiry. Code: [packages/chain/src/altana.ts](packages/chain/src/altana.ts).
 - Mainnet run: the grant set a 0.05 USDT/day cap; one image was paid through the session (receipt #2); a 0.06 video was blocked by the account; the session was revoked, and the next payment was refused. See [Mainnet evidence](#mainnet-evidence).
-- The admin key stays with the owner: it is created in their browser and never reaches the service. Notes for Altana: [docs/ALTANA-REVIEW.md](docs/ALTANA-REVIEW.md).
+- The admin key stays with the owner: it is created in their browser and never reaches the service.
+- Altana wallet (for XP): `0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB`.
+- Product review: posted in the "SDK - Bug Report" channel of Altana's Telegram group, with the mainnet grant and pay hashes ([post](https://t.me/c/4417581467/15/237), visible to group members; logged by Altana as #205). Full text: [docs/ALTANA-REVIEW.md](docs/ALTANA-REVIEW.md).
 
 ## Mainnet evidence
 
@@ -85,7 +89,9 @@ Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-
 
 Every transaction Faceprint sends carries `celo_ec48d82b2245` (ERC-8021), checked with `verify:tx`. A few carry no tag because other parties send them:
 - the Celo facilitator's payments;
-- Altana's grant and revoke intents.
+- Altana's grant and revoke intents. In `@altananetwork/sdk` 1.2.0, `appCode` reaches only `execute` (session and admin calls); `grantSession` and `revokeSession` take no attribution, so a grant or revoke cannot carry the tag (review note 3).
+
+The two Altana refusals (over the cap, and after the revoke) have no transaction hash by design: the Altana relay refuses the intent while quoting it, so nothing reaches the chain. Their exact errors are recorded in [docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md#altana-track-brand-agent-pays-from-an-altana-session-6-dec-2026).
 
 The Altana session pay carries Altana's `altana,celo_ec48d82b2245`.
 

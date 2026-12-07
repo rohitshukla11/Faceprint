@@ -135,6 +135,18 @@ the agent CLI `render` (escrow path). Every send was quoted first.
 | g. Revoke the session, one admin intent; relay fee 0.076 CELO | Altana relay | [0x6fc4…3f89](https://celo.blockscout.com/tx/0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89) (untagged) |
 | g. Image request after the revoke | — | **blocked**: "Key hash 0x8e3c…f648 is unknown". No transaction |
 
+**Altana proof at a glance:**
+
+| Step | Hash or exact result |
+|---|---|
+| Grant (0.05 USDT/day, 24 h, `USDT.approve` + `FaceprintRegistry.pay`) | `0xd945f4b03ae4e03adb03c37ae9f68effc627e08a47d73f0f032d935b7f2240c9` (untagged) |
+| Pay from the session, 0.02 USDT | `0xd5ef76e87ca8a81f304c943652b9ef6905ce710ed28092adb0d540974391b29a` (tag `altana,celo_ec48d82b2245`) |
+| Over-cap refusal, 0.06 USDT | relay error `spend_limit_exceeded`: "This session key's spending limit does not cover this in USD₮." No transaction |
+| Revoke | `0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89` (untagged) |
+| Refusal after the revoke, 0.02 USDT | relay error: "Key hash 0x8e3c45e1e47e5b4d7017ad5c223e37698643ca76bf000627d86e70a8c84ef648 is unknown". No transaction |
+
+The two refusals have no hash because the Altana relay rejects the intent while quoting it, before anything is sent. The grant and the revoke are untagged because `@altananetwork/sdk` 1.2.0 applies `appCode` only in `execute`; `grantSession` and `revokeSession` take no attribution.
+
 **`verify:tx`:**
 - Every transaction above succeeded.
 - Those Faceprint sent carry `celo_ec48d82b2245`.

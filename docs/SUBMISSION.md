@@ -116,7 +116,8 @@ Real image settled to the creator, receipt labelled self-paid: 0x42cdf9df5eb1eb4
 Video request, 0.06 USDT (0.02 + 0.06 > 0.05): blocked by the account, spend_limit_exceeded
 Revoke (one admin intent): 0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89
 Pay after revoke: blocked (session key unknown)
-Product review: docs/ALTANA-REVIEW.md
+Product review: posted in Altana's Telegram "SDK - Bug Report" channel, logged as #205: https://t.me/c/4417581467/15/237 (full text: docs/ALTANA-REVIEW.md)
+Why no hash for the two refusals: the Altana relay refuses the intent while quoting it, so no transaction is sent. Why the grant and revoke are untagged: in @altananetwork/sdk 1.2.0 only execute() carries appCode; grantSession and revokeSession take no attribution.
 
 CELO SEPOLIA
 Altana wallet: 0xe17446C4bF00c53E961B1Cfbd3115f263282eecC
