@@ -62,7 +62,7 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 - Mainnet, two full runs, each with a 0.05 USDT/day cap:
   - 6 Dec: grant → one image paid through the session (receipt #2) → a 0.06 video blocked by the cap → revoke → the next payment refused.
   - 7 Dec, through the live site: grant → two images paid through the session (receipts #5 and #6) → a third payment blocked by the cap (`spend_limit_exceeded`) → revoke → the next payment refused ("Key hash … is unknown").
-- See [Mainnet evidence](#mainnet-evidence).
+- See [Mainnet evidence](#mainnet-evidence), and the unedited terminal output of the 7 Dec run, grant → two paid renders → over-cap refusal → revoke → agent stopped: [docs/demo/altana-mainnet-session.txt](docs/demo/altana-mainnet-session.txt).
 - The admin key stays with the owner: it is created in their browser and never reaches the service.
 - Altana wallet (for XP): `0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB`.
 - Product review: posted in the "SDK - Bug Report" channel of Altana's Telegram group, with the mainnet grant and pay hashes ([post](https://t.me/c/4417581467/15/237), visible to group members; logged by Altana as #205). Full text: [docs/ALTANA-REVIEW.md](docs/ALTANA-REVIEW.md).

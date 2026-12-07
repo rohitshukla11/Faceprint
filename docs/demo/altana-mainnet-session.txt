@@ -1,0 +1,38 @@
+Altana session on Celo mainnet, 7 Dec 2026, 08:19–08:22 UTC: real terminal output, unedited except for the section headings.
+The brand agent (Self #269, ERC-8004 #10303) pays from the brand's Altana wallet 0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB
+through the live site. Session limits: 0.05 USDT/day, only USDT.approve + FaceprintRegistry.pay, 24 h.
+Every hash is on https://celo.blockscout.com. Details: docs/MAINNET-EVIDENCE.md.
+
+== 1. Grant the session (grant:session --cap=50000 --fee-cap-celo=2 --hours=24 --send)
+granted https://celo.blockscout.com/tx/0x1933c6a51244bdf74c0f6ed591556b23f97af3fc852c231f7ab620f35c909cfb
+
+== 2. First paid render (session pay 0x84f758fcb32491708ed926c2dbbf8d899855390653019f1b672492800589b290, tag altana,celo_ec48d82b2245)
+→ brand POST https://faceprint.onrender.com/api/render licence #1 9:16 (Self agent 0x8d6D833d838875629b8668Afbc4116cC046Be602 on celo)
+  ✓ self: Self Agent ID verified (adult human, OFAC check)
+  ✓ quote: 402: escrow job 0xa5e06c5d… 20000 atomic, pay by 08:30:23 UTC
+  ✓ pay: paid 20000 atomic into escrow
+  ✓ render: gemini:gemini-2.5-flash-image, $0.0388
+  ✓ receipt: self-paid · settle 0xa21d48e75ad32c854c097ab3459670ebc01e2891f0d026a24d422b30beb09486
+
+== 3. Second paid render (session pay 0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4, tag altana,celo_ec48d82b2245)
+→ brand POST https://faceprint.onrender.com/api/render licence #1 1:1 (Self agent 0x8d6D833d838875629b8668Afbc4116cC046Be602 on celo)
+  ✓ self: Self Agent ID verified (adult human, OFAC check)
+  ✓ quote: 402: escrow job 0xecef8778… 20000 atomic, pay by 08:30:48 UTC
+  ✓ pay: paid 20000 atomic into escrow
+  ✓ render: gemini:gemini-2.5-flash-image, $0.0388
+  ✓ receipt: self-paid · settle 0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05
+
+== 4. Third render: 0.06 USDT for the day is over the 0.05 cap, so the account refuses it (no transaction)
+→ brand POST https://faceprint.onrender.com/api/render licence #1 9:16 (Self agent 0x8d6D833d838875629b8668Afbc4116cC046Be602 on celo)
+  ✓ self: Self Agent ID verified (adult human, OFAC check)
+  ✓ quote: 402: escrow job 0xced2f5cd… 20000 atomic, pay by 08:31:17 UTC
+  ✗ pay: blocked by the account: spend_limit_exceeded This session key's spending limit does not cover this in USD₮.
+
+== 5. Revoke the session (one admin intent)
+{"status":"revoked","tx":"https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58"}
+
+== 6. The agent tries again after the revoke and is stopped (no transaction)
+→ brand POST https://faceprint.onrender.com/api/render licence #1 9:16 (Self agent 0x8d6D833d838875629b8668Afbc4116cC046Be602 on celo)
+  ✓ self: Self Agent ID verified (adult human, OFAC check)
+  ✓ quote: 402: escrow job 0x84b8b1bd… 20000 atomic, pay by 08:32:21 UTC
+  ✗ pay: blocked by the account: unknown Key hash 0x8e3c45e1e47e5b4d7017ad5c223e37698643ca76bf000627d86e70a8c84ef648 is unknown.
