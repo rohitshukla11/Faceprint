@@ -7,7 +7,7 @@ import { isMp4, motionPreview } from "../src/video.js";
 import { encodeDoNotList, loadDoNotList, parseDoNotList, promptViolations, videoPrice, videoTermsOf } from "@faceprint/chain";
 import { payerLabel } from "../src/label.js";
 import { GeminiRenderer, MockRenderer, RenderCapError } from "../src/renderer.js";
-import { checkResult } from "../src/self.js";
+import { SelfVerifier, checkResult } from "../src/self.js";
 import { FileStore } from "../src/store.js";
 
 const ok = { valid: true, agentId: 5n, agentAddress: "0x1", nullifier: 9n, credentials: { olderThan: 18n, ofac: [false, true, true] } } as never;
@@ -174,4 +174,20 @@ describe("motion preview (ffmpeg-static)", () => {
     const mp4 = await motionPreview({ image: new Uint8Array(png), mime: "image/png" });
     expect(isMp4(mp4)).toBe(true);
   }, 30_000);
+});
+
+describe("SelfVerifier (the real SDK verifier)", () => {
+  it("refuses a request with no Self signature before any chain read", async () => {
+    const client = { readContract: vi.fn(), call: vi.fn() } as never;
+    const v = new SelfVerifier("celo", client);
+    const r = await v.verify({ method: "POST", url: "/render", body: "{}", headers: {} });
+    expect(r).toEqual({ ok: false, reason: "no_self_signature" });
+    expect((client as { readContract: ReturnType<typeof vi.fn> }).readContract).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request whose signature does not match the body", async () => {
+    const v = new SelfVerifier("celo", { readContract: vi.fn() } as never);
+    const r = await v.verify({ method: "POST", url: "/render", body: "{}", headers: { "x-self-agent-signature": "0x" + "11".repeat(65), "x-self-agent-timestamp": String(Date.now()), "x-self-agent-address": "0x0000000000000000000000000000000000000001" } });
+    expect(r.ok).toBe(false);
+  });
 });

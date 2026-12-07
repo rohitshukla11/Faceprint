@@ -234,7 +234,7 @@ Expected:
 | tag guard | `check-tags: ok (all sends go through tagged.ts)` |
 | forge | 55 tests passed (`FaceprintRegistry.t.sol`) |
 | vitest, `packages/chain` | 55 tests in 6 files |
-| vitest, `service` | 96 tests in 4 files |
+| vitest, `service` | 98 tests in 4 files |
 | `agent` | type-checks |
 
 **Optional: the Sepolia demo.** It needs your own keys.
