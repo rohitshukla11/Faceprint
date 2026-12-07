@@ -54,12 +54,15 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 - Self decides who is served. With no Self signature, the answer is 403 and no 402 is issued. Code: [service/src/app.ts](service/src/app.ts) (`POST /render`) and [service/src/self.ts](service/src/self.ts).
 - The daily limit belongs to the person, not the agent. Self #269 and #284 belong to the same human and share one count ([quota demo](docs/demo/quota-demo.txt)).
 - If an agent names an ERC-8004 identity, the same human must own it.
-- Mainnet: Self #269 signed every paid request. Three renders were paid with x402 `exact` (receipts #1, #3 and #4; #3 and #4 went through the live site, #4 is a video), and one image through the Altana session (receipt #2). See [Mainnet evidence](#mainnet-evidence).
+- Mainnet: Self #269 signed every paid request. Three renders were paid with x402 `exact` (receipts #1, #3 and #4; #3 and #4 went through the live site, #4 is a video), and three images through Altana sessions (receipts #2, #5 and #6). See [Mainnet evidence](#mainnet-evidence).
 
 ### Altana Smart Agentic Wallets
 
 - The brand agent never holds the brand's funds. The brand's Altana wallet grants it a session key that can only call `USDT.approve` + `FaceprintRegistry.pay`, under a daily cap and an expiry. Code: [packages/chain/src/altana.ts](packages/chain/src/altana.ts).
-- Mainnet run: the grant set a 0.05 USDT/day cap; one image was paid through the session (receipt #2); a 0.06 video was blocked by the account; the session was revoked, and the next payment was refused. See [Mainnet evidence](#mainnet-evidence).
+- Mainnet, two full runs, each with a 0.05 USDT/day cap:
+  - 6 Dec: grant → one image paid through the session (receipt #2) → a 0.06 video blocked by the cap → revoke → the next payment refused.
+  - 7 Dec, through the live site: grant → two images paid through the session (receipts #5 and #6) → a third payment blocked by the cap (`spend_limit_exceeded`) → revoke → the next payment refused ("Key hash … is unknown").
+- See [Mainnet evidence](#mainnet-evidence).
 - The admin key stays with the owner: it is created in their browser and never reaches the service.
 - Altana wallet (for XP): `0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB`.
 - Product review: posted in the "SDK - Bug Report" channel of Altana's Telegram group, with the mainnet grant and pay hashes ([post](https://t.me/c/4417581467/15/237), visible to group members; logged by Altana as #205). Full text: [docs/ALTANA-REVIEW.md](docs/ALTANA-REVIEW.md).
@@ -86,6 +89,11 @@ Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-
 | Altana session revoke; the next payment was blocked | [0x6fc4…3f89](https://celo.blockscout.com/tx/0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89) (untagged) |
 | Receipt #4, video, through the live site: x402 `exact` 0.06 USDT, then `settleDirect` | [0x6654…e024](https://celo.blockscout.com/tx/0x6654e259729f410159eea4075e30ad57a890a468d583e63a7bfe3ef76edde024) (untagged) · [0x13ad…2afa](https://celo.blockscout.com/tx/0x13ad0be21db4e75513427f2d06c1692f1664585c4697bbec0ce91cea0b582afa) |
 | Receipt #3, through the live site: x402 `exact`, then `settleDirect` | [0x8fdf…5969](https://celo.blockscout.com/tx/0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969) (untagged) · [0x7311…0b6c](https://celo.blockscout.com/tx/0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c) |
+| Altana session 2 (7 Dec), grant: 0.05 USDT/day, 24 h | [0x1933…9cfb](https://celo.blockscout.com/tx/0x1933c6a51244bdf74c0f6ed591556b23f97af3fc852c231f7ab620f35c909cfb) (untagged) |
+| Receipt #5, through the live site: Altana session pay 0.02 USDT (tag `altana,celo_ec48d82b2245`), then `settle` | [0x84f7…b290](https://celo.blockscout.com/tx/0x84f758fcb32491708ed926c2dbbf8d899855390653019f1b672492800589b290) · [0xa21d…9486](https://celo.blockscout.com/tx/0xa21d48e75ad32c854c097ab3459670ebc01e2891f0d026a24d422b30beb09486) |
+| Receipt #6, through the live site: Altana session pay 0.02 USDT (tag `altana,celo_ec48d82b2245`), then `settle` | [0x9964…66b4](https://celo.blockscout.com/tx/0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4) · [0x44ad…fb05](https://celo.blockscout.com/tx/0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05) |
+| Third payment, 0.06 USDT for the day, over the 0.05 cap: blocked, `spend_limit_exceeded` | no transaction |
+| Altana session 2 revoke; the next payment was refused ("Key hash … is unknown") | [0x4aa8…9f58](https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58) (untagged) |
 
 Every transaction Faceprint sends carries `celo_ec48d82b2245` (ERC-8021), checked with `verify:tx`. A few carry no tag because other parties send them:
 - the Celo facilitator's payments;
@@ -93,7 +101,7 @@ Every transaction Faceprint sends carries `celo_ec48d82b2245` (ERC-8021), checke
 
 The two Altana refusals (over the cap, and after the revoke) have no transaction hash by design: the Altana relay refuses the intent while quoting it, so nothing reaches the chain. Their exact errors are recorded in [docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md#altana-track-brand-agent-pays-from-an-altana-session-6-dec-2026).
 
-The Altana session pay carries Altana's `altana,celo_ec48d82b2245`.
+The Altana session pays carry Altana's `altana,celo_ec48d82b2245`.
 
 ## How to test
 

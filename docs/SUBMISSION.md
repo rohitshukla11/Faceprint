@@ -116,6 +116,7 @@ Real image settled to the creator, receipt labelled self-paid: 0x42cdf9df5eb1eb4
 Video request, 0.06 USDT (0.02 + 0.06 > 0.05): blocked by the account, spend_limit_exceeded
 Revoke (one admin intent): 0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89
 Pay after revoke: blocked (session key unknown)
+Second session, 7 Dec, through the live site: grant 0x1933c6a51244bdf74c0f6ed591556b23f97af3fc852c231f7ab620f35c909cfb; session pays 0x84f758fcb32491708ed926c2dbbf8d899855390653019f1b672492800589b290 (receipt #5, settle 0xa21d48e75ad32c854c097ab3459670ebc01e2891f0d026a24d422b30beb09486) and 0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4 (receipt #6, settle 0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05), both tagged altana,celo_ec48d82b2245; third payment blocked, spend_limit_exceeded; revoke 0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58; pay after revoke blocked ("Key hash … is unknown")
 Product review: posted in Altana's Telegram "SDK - Bug Report" channel, logged as #205: https://t.me/c/4417581467/15/237 (full text: docs/ALTANA-REVIEW.md)
 Why no hash for the two refusals: the Altana relay refuses the intent while quoting it, so no transaction is sent. Why the grant and revoke are untagged: in @altananetwork/sdk 1.2.0 only execute() carries appCode; grantSession and revokeSession take no attribution.
 
@@ -225,6 +226,10 @@ Built during the hackathon, from 5 Dec 2026. New here:
 | 7 Dec, live site: `settleDirect`: receipt #3, real image, **self-paid** | [0x7311…0b6c](https://celo.blockscout.com/tx/0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c) |
 | 7 Dec, live site: x402 `exact`, facilitator payment 0.06 USDT for a video (untagged) | [0x6654…e024](https://celo.blockscout.com/tx/0x6654e259729f410159eea4075e30ad57a890a468d583e63a7bfe3ef76edde024) |
 | 7 Dec, live site: `settleDirect`: receipt #4, real video, **self-paid** | [0x13ad…2afa](https://celo.blockscout.com/tx/0x13ad0be21db4e75513427f2d06c1692f1664585c4697bbec0ce91cea0b582afa) |
+| 7 Dec, live site: Altana session 2 grant (untagged: Altana admin intent) | [0x1933…9cfb](https://celo.blockscout.com/tx/0x1933c6a51244bdf74c0f6ed591556b23f97af3fc852c231f7ab620f35c909cfb) |
+| 7 Dec, live site: Altana session pays 0.02 USDT ×2 (tag `altana,celo_ec48d82b2245`) | [0x84f7…b290](https://celo.blockscout.com/tx/0x84f758fcb32491708ed926c2dbbf8d899855390653019f1b672492800589b290), [0x9964…66b4](https://celo.blockscout.com/tx/0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4) |
+| 7 Dec, live site: `settle`: receipts #5 and #6, real images, **self-paid** | [0xa21d…9486](https://celo.blockscout.com/tx/0xa21d48e75ad32c854c097ab3459670ebc01e2891f0d026a24d422b30beb09486), [0x44ad…fb05](https://celo.blockscout.com/tx/0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05) |
+| 7 Dec: Altana session 2 revoke (untagged); third pay blocked by the cap, pay after revoke blocked | [0x4aa8…9f58](https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58) |
 
 Self Agent ID registrations (Self relayer): #269 and #284, both under the account
 holder `0x6834…10f2`.

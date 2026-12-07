@@ -145,7 +145,9 @@ the agent CLI `render` (escrow path). Every send was quoted first.
 | Revoke | `0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89` (untagged) |
 | Refusal after the revoke, 0.02 USDT | relay error: "Key hash 0x8e3c45e1e47e5b4d7017ad5c223e37698643ca76bf000627d86e70a8c84ef648 is unknown". No transaction |
 
-The two refusals have no hash because the Altana relay rejects the intent while quoting it, before anything is sent. The grant and the revoke are untagged because `@altananetwork/sdk` 1.2.0 applies `appCode` only in `execute`; `grantSession` and `revokeSession` take no attribution.
+Second run, 7 Dec 2026: see the next section.
+
+The refusals have no hash because the Altana relay rejects the intent while quoting it, before anything is sent. The grant and the revoke are untagged because `@altananetwork/sdk` 1.2.0 applies `appCode` only in `execute`; `grantSession` and `revokeSession` take no attribution.
 
 **`verify:tx`:**
 - Every transaction above succeeded.
@@ -157,3 +159,27 @@ The two refusals have no hash because the Altana relay rejects the intent while 
 - The account sent 15.228 CELO (15 of it to the Altana wallet) and 0.08 USDT.
 - The Altana wallet spent 11.016 CELO and keeps 3.98 CELO and 0.06 USDT.
 - Licence #1 is still active.
+
+## Altana track, second session, 7 Dec 2026
+
+The same brand agent (Self #269, ERC-8004 #10303) rendered through the live site
+(`https://faceprint.onrender.com/api`) with the agent CLI `render` (escrow path).
+The session was granted with `grant:session`. It was revoked with the same
+`revokeAltanaSession` call that `altana:mainnet --step=revoke` uses, because that
+step refuses to run twice. Every send was quoted first. Still **self-paid**: the
+account holder is the brand, the creator and the payer.
+
+| Step | Hash or exact result |
+|---|---|
+| Grant: `register:false`, `USDT.approve` + `FaceprintRegistry.pay`, 0.05 USDT/day, relay-fee cap 2 CELO/day, 24 h | [0x1933…9cfb](https://celo.blockscout.com/tx/0x1933c6a51244bdf74c0f6ed591556b23f97af3fc852c231f7ab620f35c909cfb) (untagged: SDK limit) |
+| Session pay 0.02 USDT into escrow (`JobPaid`) | [0x84f7…b290](https://celo.blockscout.com/tx/0x84f758fcb32491708ed926c2dbbf8d899855390653019f1b672492800589b290), tag `altana,celo_ec48d82b2245` |
+| Real image (gemini-2.5-flash-image); `settle` → receipt #5 | [0xa21d…9486](https://celo.blockscout.com/tx/0xa21d48e75ad32c854c097ab3459670ebc01e2891f0d026a24d422b30beb09486) |
+| Session pay 0.02 USDT into escrow (`JobPaid`) | [0x9964…66b4](https://celo.blockscout.com/tx/0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4), tag `altana,celo_ec48d82b2245` |
+| Real image; `settle` → receipt #6 | [0x44ad…fb05](https://celo.blockscout.com/tx/0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05) |
+| Third payment, 0.02 USDT (0.06 for the day > 0.05) | **blocked**: `spend_limit_exceeded`, "This session key's spending limit does not cover this in USD₮." No transaction, no render |
+| Revoke, one admin intent | [0x4aa8…9f58](https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58) (untagged: SDK limit) |
+| Payment after the revoke, 0.02 USDT | **blocked**: "Key hash 0x8e3c45e1e47e5b4d7017ad5c223e37698643ca76bf000627d86e70a8c84ef648 is unknown." No transaction |
+
+All six transactions were checked with `verify:tx` and on celo.blockscout.com (status ok, blocks 84730832–84730973, 08:19–08:22 UTC).
+
+The Altana wallet spent 0.452 CELO in all (grant, two pays, revoke) and 0.04 USDT. It keeps 3.53 CELO and 0.02 USDT. The 0.04 USDT went to the creator.
