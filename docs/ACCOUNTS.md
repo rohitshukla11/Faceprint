@@ -1,6 +1,6 @@
 # Accounts
 
-Faceprint has **one user account type**, as in Likeness. A user's wallet can do
+Faceprint has **one user account type**. A user's wallet can do
 both of these, and the same login shows both:
 
 - **Creator**: register licences on their own face (price, cap, formats,

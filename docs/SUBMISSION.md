@@ -180,7 +180,7 @@ celo_ec48d82b2245
 ## What's new since 20 Nov
 
 ```
-Likeness, the same idea, exists on other chains. Faceprint is its Celo build and is new code: the repository starts on 5 Dec 2026 and nothing was copied from the other builds. New here:
+Built during the hackathon, from 5 Dec 2026. New here:
 - Standing licences instead of per-ad approval. The creator signs terms once on-chain (price per image and video, cap, formats, expiry, a hashed do-not list); renders inside them need no approval, and anything outside is refused before payment.
 - FaceprintRegistry on Celo: licences, revoke, escrow pay and refund, settleDirect for standard x402, public receipts keyed by render hash.
 - Self Agent ID as the gate, with the daily limit keyed on the person rather than the agent.

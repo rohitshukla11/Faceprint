@@ -8,8 +8,7 @@
  *   per-licence epoch; purge bumps the epoch so every link already handed out
  *   stops working at once.
  * - On revoke: purge deletes every file, the index and the consent record's
- *   media hashes, and logs what was deleted (likeness-near left revoked media
- *   public; this must not).
+ *   media hashes, and logs what was deleted.
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

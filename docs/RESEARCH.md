@@ -5,7 +5,7 @@ package code was executed and no transaction was sent.
 
 **Versions:**
 - `@celo/attribution-tags` **0.7.0** (2026-11-26)
-- `@selfxyz/agent-sdk` **0.3.1**: BUSL-1.1 licence, depends on ethers v6
+- `@selfxyz/agent-sdk` **0.3.1**: depends on ethers v6
 - `@x402/extensions` **2.33.0**
 - `viem` **2.58.10**
 

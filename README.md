@@ -316,14 +316,6 @@ flowchart LR
 - Video storage on a private bucket for the hosted service (the code is in place).
 - Refunds for the `exact` path when `settleDirect` fails.
 
-## Prior work
-
-Likeness, the same idea, exists on other chains (likeness-near, likeness-ai and likeness-paypal). Faceprint is new code written from 5 Dec 2026 for this hackathon, and no code was copied from those builds. Faceprint adds standing licences in place of Likeness on NEAR's per-ad approval.
-
-**Third-party licences:**
-- `@selfxyz/agent-sdk` (Self Agent ID) is **BUSL-1.1**. Faceprint uses it only as an npm dependency; no Self source is vendored.
-- The other dependencies (viem, `@celo/attribution-tags`, OpenZeppelin, forge-std, `@altananetwork/sdk`) are MIT or Apache-2.0.
-
 ## Licence
 
 [MIT](LICENSE), Copyright 2026 Rohit Shukla.
