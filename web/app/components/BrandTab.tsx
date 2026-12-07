@@ -25,7 +25,7 @@ export const MANAGED_NOTICE =
 
 type Agent = {
   id: string; name: string; selfAddress: Address; sessionAddress: Address; sessionPublicKey: Hex; selfChain: string;
-  selfAgentId?: string; erc8004AgentId?: string; seededFrom?: string;
+  selfAgentId?: string; erc8004AgentId?: string; seededFrom?: string; payFrom?: "self-key";
   session?: { walletAddress: Address; expiry: number; capAtomic: string; grantTx?: string };
   selfRegistration?: { url: string; expiresAt: string };
   status: { self: { verified: boolean; selfAgentId?: string }; erc8004: { owner?: Address; wallet?: Address }; budget?: { limit: string; spent: string }; sessionLive: boolean };
@@ -205,7 +205,7 @@ export function BrandTab({ address, token }: { address: Address; token: string }
         </div>
       </section>
 
-      {agent && <BriefPanel busy={rendering} onRun={(b) => render(agent, b)} />}
+      {agent && <BriefPanel busy={rendering} onRun={(b) => render(agent, b)} exact={!live && agent.payFrom === "self-key"} />}
 
       <div className="gridmain">
         <div className="stack">
@@ -422,7 +422,7 @@ function SessionCard(p: { agent: Agent; token: string; adminKey: Hex | null; bus
 export const DEMO_IMAGE_BRIEF = "9:16 ad: the creator running along a riverside path at sunrise, motion, bright morning light, tagline 'Run your city'";
 export const DEMO_VIDEO_BRIEF = `${DEMO_IMAGE_BRIEF}. Video: the runner keeps running toward the camera along the river, steady stride, 4 seconds`;
 
-function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void }) {
+function BriefPanel({ busy, onRun, exact }: { busy: boolean; onRun: (b: Brief) => void; exact?: boolean }) {
   const [picked, setPicked] = useState<Picked>();
   const [format, setFormat] = useState("9:16");
   const { entries } = useCreators();
@@ -452,7 +452,9 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
     <section id="brief" className="limepanel" aria-label="Brief your agent">
       <div>
         <h2>Brief your agent</h2>
-        <p className="lead">Your agent signs with its Self ID, gets a 402, pays from your Altana wallet inside the session, and receives the ad with an on-chain receipt.</p>
+        <p className="lead">{exact
+          ? "Your agent signs with its Self ID, gets a 402, pays with x402 exact from its own key, and receives the ad with an on-chain receipt."
+          : "Your agent signs with its Self ID, gets a 402, pays from your Altana wallet inside the session, and receives the ad with an on-chain receipt."}</p>
       </div>
       <div className="fgroup">
         <span className="row" style={{ justifyContent: "space-between" }}>Choose a creator&apos;s licence <a className="small" href="/creators">All creators →</a></span>
@@ -483,7 +485,9 @@ function BriefPanel({ busy, onRun }: { busy: boolean; onRun: (b: Brief) => void 
         : `Image: ${fmtToken(lic.pricePerRender)} per render.`}</span>}
       <span className="row" style={{ gap: 12 }}>
         <button type="button" className="btn k-ink lg" data-testid="request-render" disabled={busy || !licence || (video && !!lic && !videoOk)} onClick={() => onRun(video ? { licenceId: licence, format: "9:16", prompt, media: "video" } : { licenceId: licence, format, prompt })}>{busy ? "Your agent is working…" : video ? "Request video" : "Request render"}</button>
-        <span className="small" style={{ color: "rgba(18,19,22,.7)" }}>Paid only inside your session&apos;s daily cap; refused if the brief breaks the creator&apos;s terms.</span>
+        <span className="small" style={{ color: "rgba(18,19,22,.7)" }} data-testid="pay-note">{exact
+          ? "Paid with x402 exact from the agent's own USDT (no Altana session); refused if the brief breaks the creator's terms."
+          : <>Paid only inside your session&apos;s daily cap; refused if the brief breaks the creator&apos;s terms.</>}</span>
       </span>
     </section>
   );

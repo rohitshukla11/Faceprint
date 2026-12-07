@@ -7,6 +7,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import type { Address, Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { ChainName } from "@faceprint/chain";
 import type { AgentStore, GrantedSession } from "./brand.js";
 import type { Store } from "./store.js";
@@ -63,4 +64,33 @@ export async function seedBrandAgent(d: { root: URL; chain: ChainName; selfChain
   await d.agents.save(a);
   await d.store.set("seeded:brand-agent", a.id);
   console.log(`seeded managed agent "${a.name}" for ${a.owner}: Self ${a.selfAddress}, session ${a.sessionAddress}`);
+}
+
+/**
+ * Adopt the CLI brand agent on a host that has no local key files (the live site): its Self key comes from
+ * BRAND_AGENT_SELF_KEY, is sealed into the store once and never printed. The agent has no Altana session here, so it
+ * pays x402 `exact` from its own key (payFrom: "self-key"). Before adopting, the caller checks on-chain that the key
+ * is a Self agent owned by the brand agent's recorded owner. Idempotent: an agent with the same Self address is kept.
+ */
+export async function adoptBrandAgentKey(d: {
+  root: URL; chain: ChainName; selfChain: ChainName; store: Store; agents: AgentStore; key: Hex;
+  selfOwner: (address: Address) => Promise<{ owner?: Address; selfAgentId?: string }>;
+}) {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(d.key)) throw new Error("BRAND_AGENT_SELF_KEY is not a private key");
+  const deps = JSON.parse(readFileSync(new URL(`deployments/${d.chain === "celo" ? "mainnet" : "sepolia"}.json`, d.root), "utf8"));
+  const dep = deps.agents?.["brand-agent"];
+  if (!dep?.owner || !dep.erc8004AgentId) throw new Error("brand-agent not in deployments");
+  const address = privateKeyToAccount(d.key).address;
+  const existing = (await d.agents.list(dep.owner as Address)).find((a) => a.selfAddress.toLowerCase() === address.toLowerCase());
+  if (existing) {
+    if (existing.payFrom !== "self-key") { existing.payFrom = "self-key"; await d.agents.save(existing); }
+    return existing;
+  }
+  const s = await d.selfOwner(address);
+  if (!s.owner || s.owner.toLowerCase() !== String(dep.owner).toLowerCase()) throw new Error("this key is not a Self agent of the brand agent's owner");
+  const a = await d.agents.create(dep.owner as Address, BRAND_AGENT_NAME, d.selfChain, { self: d.key, session: generatePrivateKey() }, {
+    selfAgentId: s.selfAgentId ?? dep.selfAgentId, erc8004AgentId: String(dep.erc8004AgentId), seededFrom: "CLI (brand-agent)", payFrom: "self-key",
+  });
+  console.log(`adopted managed agent "${a.name}" for ${a.owner}: Self ${a.selfAddress}, pays x402 exact from its own key`);
+  return a;
 }

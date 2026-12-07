@@ -11,6 +11,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
+import type { Hex } from "viem";
 import { HTTPFacilitatorClient } from "@x402/core/http";
 import { NETWORKS, publicClientFor, walletFromEnv } from "@faceprint/chain";
 import { createApp } from "./app.js";
@@ -25,7 +26,7 @@ import { storeFromEnv } from "./store.js";
 import { AgentStore } from "./brand.js";
 import { KeyBox } from "./keybox.js";
 import { ChainLedger } from "./ledger.js";
-import { seedBrandAgent } from "./seed.js";
+import { adoptBrandAgentKey, seedBrandAgent } from "./seed.js";
 import { DEFAULT_VIDEO_MODEL, MAX_GENERATION_USD_MICROS_PER_DAY, MAX_VIDEOS_PER_DAY, MockVideo, OMNI_PRICING, OmniVideo, VideoBudget, type VideoGenerator } from "./video.js";
 import { videoStoreFromEnv } from "./videoStore.js";
 import { RefundQueue } from "./refunds.js";
@@ -103,7 +104,11 @@ if (auth && process.env.MEDIA_ENCRYPTION_KEY) {
     ? { wallet: altana.wallet, capPerDay: altana.grant?.capUsdtPerDay, expiry: altana.grant?.expiry, grantTx: altana.grant?.tx, revokeTx: altana.revoke?.tx }
     : undefined;
   brand = { agents, ledger, pub: pub as never, altanaRecord };
-  if (process.env.SEED_BRAND_AGENT !== "0") await seedBrandAgent({ root, chain: config.chain, selfChain: config.selfChain, store, agents }).catch((e: Error) => console.log(`brand agent not seeded: ${e.message}`));
+  const adoptKey = process.env.BRAND_AGENT_SELF_KEY as Hex | undefined;
+  delete process.env.BRAND_AGENT_SELF_KEY; // sealed into the store below; not kept in the environment
+  if (adoptKey) await adoptBrandAgentKey({ root, chain: config.chain, selfChain: config.selfChain, store, agents, key: adoptKey, selfOwner: (x) => ledger.selfStatus(x) })
+    .catch((e: Error) => console.log(`brand agent not adopted: ${e.message}`));
+  else if (process.env.SEED_BRAND_AGENT !== "0") await seedBrandAgent({ root, chain: config.chain, selfChain: config.selfChain, store, agents }).catch((e: Error) => console.log(`brand agent not seeded: ${e.message}`));
   console.log("managed brand agents on (keys sealed at rest)");
 }
 // video: Gemini Omni Flash only with VIDEO_REAL=1 (billable, capped); otherwise a local ffmpeg stand-in

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -17,6 +17,7 @@ import type { Ledger, ReceiptRow } from "../src/ledger.js";
 import { MockRenderer } from "../src/renderer.js";
 import type { AgentVerifier } from "../src/self.js";
 import { FileStore } from "../src/store.js";
+import { adoptBrandAgentKey } from "../src/seed.js";
 
 const NET = NETWORKS.celoSepolia;
 const REGISTRY = "0x912fdf9f84f4c7790f99bf124b5f18dc132e730a" as Address;
@@ -156,6 +157,33 @@ describe("Altana session", () => {
     const text = await (await call(`/brand/agents/${agent.id}/render`, { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "running club ad" }) })).text();
     expect(text).toContain("event: done");
     expect(text).toContain("grant this agent an Altana session first");
+  });
+
+  it("an adopted agent (payFrom self-key) renders without a session, paying x402 exact from its own key", async () => {
+    const a = await agents.create(owner.address, "brand agent", "celo", undefined, { erc8004AgentId: "7", payFrom: "self-key" });
+    const text = await (await call(`/brand/agents/${a.id}/render`, { method: "POST", body: JSON.stringify({ licenceId: 4, format: "9:16", prompt: "running club ad" }) })).text();
+    expect(text).not.toContain("grant this agent an Altana session first");
+    expect(text).toContain("event: step");
+    expect(text).toContain("unverified_agent"); // reached the service's Self check (the test verifier refuses every signature)
+    expect(text).not.toContain("sealed");
+  });
+
+  it("adoptBrandAgentKey: seals the key once, checks the Self owner on-chain, and is idempotent", async () => {
+    const root = new URL(`file://${dir}/`);
+    mkdirSync(join(dir, "deployments"), { recursive: true });
+    writeFileSync(join(dir, "deployments", "sepolia.json"), JSON.stringify({ agents: { "brand-agent": { owner: owner.address, erc8004AgentId: "7", selfAgentId: "269" } } }));
+    const key = ("0x" + "41".repeat(32)) as Hex;
+    const addr = privateKeyToAccount(key).address;
+    const selfOwner = async (x: Address) => (x === addr ? { owner: owner.address, selfAgentId: "269" } : {});
+    const a = await adoptBrandAgentKey({ root, chain: "celoSepolia", selfChain: "celo", store, agents, key, selfOwner });
+    expect(a).toMatchObject({ owner: owner.address, selfAddress: addr, erc8004AgentId: "7", selfAgentId: "269", payFrom: "self-key" });
+    expect(agents.selfKey(a)).toBe(key);
+    expect(JSON.stringify(await store.get(`agent:${a.id}`))).not.toContain(key.slice(2));
+    const again = await adoptBrandAgentKey({ root, chain: "celoSepolia", selfChain: "celo", store, agents, key, selfOwner });
+    expect(again.id).toBe(a.id);
+    expect(await agents.list(owner.address)).toHaveLength(1);
+    await expect(adoptBrandAgentKey({ root, chain: "celoSepolia", selfChain: "celo", store, agents, key: ("0x" + "42".repeat(32)) as Hex, selfOwner }))
+      .rejects.toThrow("not a Self agent of the brand agent's owner");
   });
 });
 

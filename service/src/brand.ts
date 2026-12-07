@@ -60,6 +60,8 @@ export type ManagedAgent = {
   revoked?: { publicKey: Hex; at: string; tx?: Hex }[];
   selfRegistration?: { url: string; expiresAt: string };
   seededFrom?: string;
+  /** adopted agents only: with no live Altana session, pay x402 `exact` from the agent's own (Self) key */
+  payFrom?: "self-key";
 };
 /** What a route may return: never the sealed keys. */
 const publicView = ({ sealed: _s, ...a }: ManagedAgent) => a;
@@ -249,7 +251,9 @@ export function mountBrand(d: BrandDeps) {
     if ("error" in o) return c.json({ error: o.error }, 403);
     const { a } = o;
     const b = (await c.req.json().catch(() => ({}))) as { licenceId?: string | number; format?: string; prompt?: string; media?: string };
-    const missing = !a.session ? "grant this agent an Altana session first" : !a.erc8004AgentId ? "link the agent's ERC-8004 identity first" : undefined;
+    const live = !!a.session && a.session.expiry * 1000 > Date.now();
+    const exact = !live && a.payFrom === "self-key";
+    const missing = !a.session && !exact ? "grant this agent an Altana session first" : !a.erc8004AgentId ? "link the agent's ERC-8004 identity first" : undefined;
     return streamSSE(c, async (stream) => {
       const send = (event: string, data: unknown) => stream.writeSSE({ event, data: JSON.stringify(data) });
       if (missing) { await send("done", { status: 0, body: { error: "not_ready", reason: missing } }); return; }
@@ -258,7 +262,9 @@ export function mountBrand(d: BrandDeps) {
           endpoint, licenceId: String(b.licenceId ?? ""), format: String(b.format ?? "9:16"), prompt: String(b.prompt ?? ""),
           media: b.media === "video" ? "video" : "image",
           self: signerFor(a, agents.selfKey(a)), erc8004AgentId: a.erc8004AgentId,
-          pay: { kind: "escrow", chain: config.chain, registry, session: sessionFromStored(a.session!, agents.sessionKey(a)) },
+          pay: exact
+            ? { kind: "exact", account: privateKeyToAccount(agents.selfKey(a) as Hex), attributionCode: config.attributionCode }
+            : { kind: "escrow", chain: config.chain, registry, session: sessionFromStored(a.session!, agents.sessionKey(a)) },
           fetch: d.selfFetch,
           onStep: (s: Step) => { void send("step", s); },
         });

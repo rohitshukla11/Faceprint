@@ -33,6 +33,7 @@ prints a value. Then paste the file into Render with **Add from .env**.
 | `X402_FACILITATOR_API_KEY` | `.env` | settles the x402 `exact` scheme through `api.x402.celo.org` |
 | `GEMINI_API_KEY` | `.env.celoSepolia.keys` | image model, capped at 20 images and $1 per UTC day |
 | `RENDER_REAL=1` | (plain value) | turns real images on; the image itself defaults to the mock renderer |
+| `BRAND_AGENT_SELF_KEY` | `.self/brand-agent.mainnet.session.json` | the brand agent's Self key (Self #269). On start, the service checks on-chain that the key is a Self agent of the brand agent's owner, then seals it into `/data` and drops it from its environment. The Brand tab can then brief that agent, which pays x402 `exact` from its own USDT (no Altana session needed) |
 
 The following never go to the host:
 - the deployer key;
