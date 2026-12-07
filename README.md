@@ -209,7 +209,7 @@ flowchart LR
 - **Standing licences, not per-ad approval.** The creator's signed terms decide what an agent may make. Anything outside them is refused before payment.
 - **Do-not list.** The terms carry a do-not list, stored as a hash on-chain. A prompt that matches it is refused with `403 out_of_terms`.
 - **Revoke.** Revoking stops renders at once, and the service deletes the creator's reference photos and rendered media.
-- **Labels.** Videos are always shown under "AI-generated · licensed likeness", and their C2PA / SynthID metadata from Gemini is kept untouched (never re-encoded). Renders paid by the creator's own agent are labelled **self-paid**. Real and synthetic creators are labelled on the site.
+- **Labels.** Every render on the site, image or video, is shown under "AI-generated · licensed likeness". Videos keep Gemini's C2PA / SynthID metadata untouched (never re-encoded). Renders paid by the creator's own agent are labelled **self-paid**. Real and synthetic creators are labelled on the site.
 - **Real faces.** A real face is used only with the creator's consent, signed by their wallet. On mainnet, the one real face is the builder's own.
 - **Synthetic faces on testnet.** Every other creator is synthetic and labelled "Synthetic · AI-generated".
 - **Privacy.** Reference photos are encrypted at rest and never public. Secrets stay server-side.
