@@ -267,5 +267,32 @@
         "tx": null
       }
     }
+  },
+  "secondPerson": {
+    "date": "2026-12-07",
+    "name": "Shivani Negi",
+    "role": "buyer (the human behind the paying agent)",
+    "consent": "named with consent, via the builder",
+    "self": {
+      "agentId": "299",
+      "agentAddress": "0xe398ad1def9785F1Be249Df2c1d1a60ED4424f9B",
+      "mode": "wallet-free",
+      "document": "Aadhaar",
+      "registeredAt": "2026-12-07T08:58:44Z"
+    },
+    "fund": {
+      "tx": "0x5059602323b77591dfbd0b6f920fa2b3e7a7dbbadba099e7fb2f0819acb3acb3",
+      "from": "builder's account",
+      "usdt": "0.02"
+    },
+    "render": {
+      "paymentTx": "0x010def941be34d24a6722569159b2548672c759de317351cb4ae3be25f812dd8",
+      "settleTx": "0xbb4303cea749235b31e50c05d2cbe675ae29366629f290fadcdc8de116daca0a",
+      "receipt": 7,
+      "renderHash": "0x7917d226bd77ec142060d6c8993845eb95f5bbe1a8ac59fa57a9c14565d9a3ad",
+      "label": "paid by brand",
+      "licence": 1
+    },
+    "window": "submission deadline extended to 2026-12-07T14:00Z"
   }
 }

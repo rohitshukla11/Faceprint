@@ -183,3 +183,18 @@ account holder is the brand, the creator and the payer.
 All six transactions were checked with `verify:tx` and on celo.blockscout.com (status ok, blocks 84730832–84730973, 08:19–08:22 UTC).
 
 The Altana wallet spent 0.452 CELO in all (grant, two pays, revoke) and 0.04 USDT. It keeps 3.53 CELO and 0.02 USDT. The 0.04 USDT went to the creator.
+
+## A second verified person (Shivani Negi, buyer), 7 Dec 2026
+
+Shivani Negi, named with her consent, was the person behind the buying agent. Her Self Agent ID was registered **wallet-free** with her Aadhaar: Self #299, agent `0xe398ad1def9785F1Be249Df2c1d1a60ED4424f9B`, 18+ and OFAC disclosed, registered 08:58:44 UTC. Self gives her a unique-person ID different from the builder's. The live service accepted her agent at 08:59:36 UTC. A first check had cached "not verified" for 60 s because it ran before the registration landed.
+
+The payment and the render followed at 09:00:33–09:01:01 UTC (the submission deadline was extended to 14:00 UTC). The builder funded her agent, so the money is not independent: it went from the builder's account to her agent, and back to the builder as the creator.
+
+| Step | Hash or result |
+|---|---|
+| Builder's account → her agent, 0.02 USDT (tag `celo_ec48d82b2245`), 09:00:33 | [0x5059…acb3](https://celo.blockscout.com/tx/0x5059602323b77591dfbd0b6f920fa2b3e7a7dbbadba099e7fb2f0819acb3acb3) |
+| x402 `exact` payment to PayTo `0x245C…9A56` (Celo facilitator, untagged), 09:00:59 | [0x010d…2dd8](https://celo.blockscout.com/tx/0x010def941be34d24a6722569159b2548672c759de317351cb4ae3be25f812dd8) |
+| Real image (gemini-2.5-flash-image); `settleDirect` → **receipt #7**, payer `0xe398…4f9B`, label **paid by brand** (the service's label for any payer who is not the creator), 09:01:01 | [0xbb43…ca0a](https://celo.blockscout.com/tx/0xbb4303cea749235b31e50c05d2cbe675ae29366629f290fadcdc8de116daca0a) |
+
+All three were checked with `verify:tx` and on celo.blockscout.com (status ok, blocks 84733275–84733303).
+

@@ -230,6 +230,7 @@ Built during the hackathon, from 5 Dec 2026. New here:
 | 7 Dec, live site: Altana session pays 0.02 USDT ×2 (tag `altana,celo_ec48d82b2245`) | [0x84f7…b290](https://celo.blockscout.com/tx/0x84f758fcb32491708ed926c2dbbf8d899855390653019f1b672492800589b290), [0x9964…66b4](https://celo.blockscout.com/tx/0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4) |
 | 7 Dec, live site: `settle`: receipts #5 and #6, real images, **self-paid** | [0xa21d…9486](https://celo.blockscout.com/tx/0xa21d48e75ad32c854c097ab3459670ebc01e2891f0d026a24d422b30beb09486), [0x44ad…fb05](https://celo.blockscout.com/tx/0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05) |
 | 7 Dec: Altana session 2 revoke (untagged); third pay blocked by the cap, pay after revoke blocked | [0x4aa8…9f58](https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58) |
+| 7 Dec: Shivani Negi (second verified person, buyer, Self #299 via Aadhaar): 0.02 USDT from the builder to her agent (tagged), x402 `exact` payment (facilitator), `settleDirect` → receipt #7, label **paid by brand** | [0x5059…acb3](https://celo.blockscout.com/tx/0x5059602323b77591dfbd0b6f920fa2b3e7a7dbbadba099e7fb2f0819acb3acb3), [0x010d…2dd8](https://celo.blockscout.com/tx/0x010def941be34d24a6722569159b2548672c759de317351cb4ae3be25f812dd8), [0xbb43…ca0a](https://celo.blockscout.com/tx/0xbb4303cea749235b31e50c05d2cbe675ae29366629f290fadcdc8de116daca0a) |
 
 Self Agent ID registrations (Self relayer): #269 and #284, both under the account
 holder `0x6834…10f2`.

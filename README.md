@@ -71,7 +71,7 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 
 Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md).
 
-**All mainnet renders are self-paid.** The builder is both the creator (licence #1, their own face) and the human behind the paying agent. No independent user has paid yet.
+**Receipts #1–#6 are self-paid.** The builder is both the creator (licence #1, their own face) and the human behind the paying agent. Receipt #7 was bought by a second verified person, Shivani Negi (below), with money the builder sent her agent. No independent money has been paid yet.
 
 | What | Link |
 |---|---|
@@ -94,6 +94,14 @@ Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-
 | Receipt #6, through the live site: Altana session pay 0.02 USDT (tag `altana,celo_ec48d82b2245`), then `settle` | [0x9964…66b4](https://celo.blockscout.com/tx/0x99641b3d3318f4267f6062d1a19c2cd8b5a7db221c8ac6a02e0b9020991e66b4) · [0x44ad…fb05](https://celo.blockscout.com/tx/0x44ad10885f08eca27031c5db405a9963c0c344afb93bc53919f56752153bfb05) |
 | Third payment, 0.06 USDT for the day, over the 0.05 cap: blocked, `spend_limit_exceeded` | no transaction |
 | Altana session 2 revoke; the next payment was refused ("Key hash … is unknown") | [0x4aa8…9f58](https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58) (untagged) |
+
+**A second verified person: Shivani Negi, as the buyer (7 Dec 2026).**
+Shivani Negi, named with her consent, was the person behind the buying agent. She has no crypto wallet: her Self Agent ID (#299) was registered wallet-free with her Aadhaar at 08:58:44 UTC, and the live service accepted it (18+ and OFAC). Self gives her a unique-person ID different from the builder's. Her agent then bought one ad image under licence #1 (settled 09:00:33–09:01:01 UTC), with 0.02 USDT the builder sent her agent. So it shows a second verified human using Faceprint, not independent money. The receipt carries the service's standard label for a payer who is not the creator, "paid by brand", instead of "self-paid".
+
+| What | Link |
+|---|---|
+| Builder → Shivani's agent `0xe398…4f9B`, 0.02 USDT (tagged) | [0x5059…acb3](https://celo.blockscout.com/tx/0x5059602323b77591dfbd0b6f920fa2b3e7a7dbbadba099e7fb2f0819acb3acb3) |
+| Receipt #7: Self #299 pays x402 `exact`, then `settleDirect` to the creator | [0x010d…2dd8](https://celo.blockscout.com/tx/0x010def941be34d24a6722569159b2548672c759de317351cb4ae3be25f812dd8) (untagged, facilitator) · [0xbb43…ca0a](https://celo.blockscout.com/tx/0xbb4303cea749235b31e50c05d2cbe675ae29366629f290fadcdc8de116daca0a) |
 
 Every transaction Faceprint sends carries `celo_ec48d82b2245` (ERC-8021), checked with `verify:tx`. A few carry no tag because other parties send them:
 - the Celo facilitator's payments;
