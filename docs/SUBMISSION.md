@@ -245,6 +245,6 @@ holder `0x6834…10f2`.
 - **Follow @Celo and @CeloDevs on X** (*you*).
 - **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Receipts #1–#6 are self-paid; receipt #7 came from a second verified person (the creator's own brand agent; two x402 exact, one through the live site, and one Altana session); say so unless an independent user has paid.
 - **Region** (optional, *you*).
-- **Walkthrough video URL**: https://x.com/rohitshukla556/status/2129821599859953784 (the demo clip in the X post). **Logo** (*you*). The README still has a `[LOOPS_URL]` placeholder.
+- **Walkthrough video URL**: https://x.com/rohitshukla556/status/2129821599859953784 (the demo clip in the X post). **Logo** (*you*). 
 - **Screenshots**: in `docs/screenshots/`, as shown in the README: sepolia-creators.png, sepolia-brand-workspace.png, sepolia-creator-profile.png (Celo Sepolia), verify-mainnet.png (mainnet receipt #1), render-run-your-city.png (a real render). Demo URL: https://faceprint.onrender.com (filled in above).
 - **Public X post** (required for the Self track): https://x.com/rohitshukla556/status/2129821599859953784

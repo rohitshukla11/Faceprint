@@ -7,7 +7,6 @@
 - Live app: https://faceprint.onrender.com (agents call `https://faceprint.onrender.com/api/render`)
 - Demo video: https://x.com/rohitshukla556/status/2129821599859953784
 - Repo: https://github.com/rohitshukla11/Faceprint
-- Loops project: [LOOPS_URL]
 
 Tracks: **Self Agent ID: Verified Agent Payments** and **Altana Smart Agentic Wallets**.
 Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245`.
@@ -96,7 +95,7 @@ Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-
 | Altana session 2 revoke; the next payment was refused ("Key hash … is unknown") | [0x4aa8…9f58](https://celo.blockscout.com/tx/0x4aa87214d77aafa236120d9b2e96d1875f98a8196eebfbf84e5c13c78eb09f58) (untagged) |
 
 **A second verified person: Shivani Negi, as the buyer (7 Dec 2026).**
-Shivani Negi, named with her consent, was the person behind the buying agent. She has no crypto wallet: her Self Agent ID (#299) was registered wallet-free with her Aadhaar at 08:58:44 UTC, and the live service accepted it (18+ and OFAC). Self gives her a unique-person ID different from the builder's. Her agent then bought one ad image under licence #1 (settled 09:00:33–09:01:01 UTC), with 0.02 USDT the builder sent her agent. So it shows a second verified human using Faceprint, not independent money. The receipt carries the service's standard label for a payer who is not the creator, "paid by brand", instead of "self-paid".
+Shivani Negi, named with her consent, was the person behind the buying agent. Her Self Agent ID (#299) was registered wallet-free with her Aadhaar at 08:58:44 UTC, and the live service accepted it (18+ and OFAC). Self gives her a unique-person ID different from the builder's. Her agent then bought one ad image under licence #1 (settled 09:00:33–09:01:01 UTC), with 0.02 USDT the builder sent her agent. So it shows a second verified human using Faceprint, not independent money. The receipt carries the service's standard label for a payer who is not the creator, "paid by brand", instead of "self-paid".
 
 | What | Link |
 |---|---|
