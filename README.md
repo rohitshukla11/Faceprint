@@ -54,7 +54,7 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 - Self decides who is served. With no Self signature, the answer is 403 and no 402 is issued. Code: [service/src/app.ts](service/src/app.ts) (`POST /render`) and [service/src/self.ts](service/src/self.ts).
 - The daily limit belongs to the person, not the agent. Self #269 and #284 belong to the same human and share one count ([quota demo](docs/demo/quota-demo.txt)).
 - If an agent names an ERC-8004 identity, the same human must own it.
-- Mainnet: Self #269 signed every paid request. Three renders were paid with x402 `exact` (receipts #1, #3 and #4; #3 and #4 went through the live site, #4 is a video), and three images through Altana sessions (receipts #2, #5 and #6). See [Mainnet evidence](#mainnet-evidence).
+- Mainnet: Self #269 signed receipts #1–#6: three paid with x402 `exact` (#1, #3 and #4; #3 and #4 went through the live site, #4 is a video) and three images through Altana sessions (#2, #5 and #6). A second person's agent, Self #299, signed receipt #7 (x402 `exact`). See [Mainnet evidence](#mainnet-evidence).
 
 ### Altana Smart Agentic Wallets
 
@@ -221,7 +221,7 @@ Expected:
 | tag guard | `check-tags: ok (all sends go through tagged.ts)` |
 | forge | 55 tests passed (`FaceprintRegistry.t.sol`) |
 | vitest, `packages/chain` | 55 tests in 6 files |
-| vitest, `service` | 94 tests in 4 files |
+| vitest, `service` | 96 tests in 4 files |
 | `agent` | type-checks |
 
 **Optional: the Sepolia demo.** It needs your own keys.
