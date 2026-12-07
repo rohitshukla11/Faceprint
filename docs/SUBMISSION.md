@@ -14,7 +14,7 @@ Status as of 7 Dec 2026, so every claim matches what runs:
   - licence #1 registered;
   - the brand agent funded with USDT;
   - one real image paid with x402 `exact` through the Celo facilitator, then a tagged `settleDirect` to the creator (receipt #1, **self-paid**);
-  - on 7 Dec, a second `exact` image through the live site, https://faceprint.onrender.com/api (receipt #3, **self-paid**).
+  - on 7 Dec, a second `exact` image through the live site, `https://faceprint.onrender.com/api` (receipt #3, **self-paid**).
 - **Celo Sepolia:**
   - the full flow, including the Altana session (grant, pay, over-cap refusal, revoke) and the per-human limit demo.
 - **Altana on mainnet:** done.
@@ -54,7 +54,7 @@ How an agent buys a render
 1. Self Agent ID decides who is served. Every request is signed by the agent's Self key. The service checks it before any price is quoted: a real adult who passes OFAC, and a daily render limit per person, keyed on Self's unique-person ID, so a second agent registered by the same person shares the same limit. If the agent presents an ERC-8004 identity, the same person must own it. An agent without a Self ID is refused before it ever sees a 402.
 2. x402 quote and payment in USDT (USDC on Sepolia). Standard x402 "exact" through the Celo facilitator, or an escrow scheme on our FaceprintRegistry so the job is refunded if the render fails.
 3. The brand's Altana Smart Agentic Wallet pays (escrow path). The brand grants its agent a session key that can only call token.approve and FaceprintRegistry.pay, up to a daily cap, until expiry. Past the cap or off the allowlist, the account itself refuses. One transaction revokes it. Run end to end on Celo mainnet and Sepolia; on mainnet the brand and the creator are the same person, so the paid render is labelled self-paid.
-4. The render. Gemini image generation with the licensed reference photo; optional 4-second video (Gemini Omni Flash) at the licence's video multiplier. Every output is labelled "AI-generated · licensed likeness".
+4. The render. Gemini image generation with the licensed reference photo; optional 4-second video (Gemini Omni Flash) at the licence's video multiplier. Videos are always shown under the label "AI-generated · licensed likeness", with Gemini's C2PA / SynthID metadata kept untouched.
 5. A public receipt. The registry settles to the creator and emits a receipt with the render's hash; anyone can verify a render by its hash or settle transaction. A render paid by the creator's own agent is labelled "self-paid".
 
 On Celo mainnet: FaceprintRegistry 0xdd89ee7a92155fcde9a28b10f592f046ed1b4773; the render service is ERC-8004 agent #10302; the brand agent is ERC-8004 agent #10303 and Self agent #269, and pays from Altana wallet 0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB. Every transaction Faceprint sends carries the attribution tag celo_ec48d82b2245 (ERC-8021). Evidence: docs/MAINNET-EVIDENCE.md and docs/SEPOLIA-EVIDENCE.md.
@@ -83,9 +83,9 @@ happens.
 
 ```
 Self Agent ID decides who is served, before any price is quoted:
-- Every POST /render must be signed by a Self agent key. The service verifies it with SelfAgentVerifier on Celo mainnet (real documents): age 18+, OFAC by name (ofac[1] and ofac[2]), and a unique-person nullifier. An agent with no Self ID gets 403 and never sees a 402. Check: service/src/app.ts:187 (verifier.verify) and service/src/self.ts:44 (checkResult).
-- The daily render limit is keyed on Self's unique-person ID (the nullifier), not on the agent or a wallet: service/src/app.ts:205-207. Two agents registered by the same person (Self #269 and Self #284) share one count; with the limit at 2 per day, agent A renders twice and agent B is refused 429 before any payment request (docs/demo/quota-demo.txt).
-- If the agent names an ERC-8004 identity, its owner must be the same human as the Self agent: service/src/app.ts:195-201.
+- Every POST /render must be signed by a Self agent key. The service verifies it with SelfAgentVerifier on Celo mainnet (real documents): age 18+, OFAC by name (ofac[1] and ofac[2]), and a unique-person nullifier. An agent with no Self ID gets 403 and never sees a 402. Check: service/src/app.ts:188 (verifier.verify) and service/src/self.ts:44 (checkResult).
+- The daily render limit is keyed on Self's unique-person ID (the nullifier), not on the agent or a wallet: service/src/app.ts:205-208. Two agents registered by the same person (Self #269 and Self #284) share one count; with the limit at 2 per day, agent A renders twice and agent B is refused 429 before any payment request (docs/demo/quota-demo.txt).
+- If the agent names an ERC-8004 identity, its owner must be the same human as the Self agent: service/src/app.ts:193-201.
 - Only then the 402: x402 v2 "exact" in USDT through the Celo facilitator, paid from the agent's Self key, then a tagged FaceprintRegistry.settleDirect pays the creator.
 
 Self agent IDs (Celo mainnet): #269 (brand agent), #284 (second agent of the same person, used for the per-human limit).
@@ -186,7 +186,7 @@ Likeness, the same idea, exists on other chains. Faceprint is its Celo build and
 - x402 v2 with two schemes: the Celo facilitator's "exact", and a faceprint-escrow scheme paid from an Altana session key.
 - Managed brand agents whose spending sits inside an Altana session the owner grants and revokes from the dashboard.
 - ERC-8021 attribution on every transaction, enforced by a build check (scripts/check-tags.sh).
-- Gemini image and video renders, labelled "AI-generated · licensed likeness"; reference photos encrypted at rest and deleted on revoke.
+- Gemini image and video renders (videos labelled "AI-generated · licensed likeness"); reference photos and rendered media encrypted at rest and deleted on revoke.
 ```
 
 ## Mainnet evidence (Celo, all tagged `celo_ec48d82b2245`)
@@ -235,5 +235,6 @@ holder `0x6834…10f2`.
 - **Follow @Celo and @CeloDevs on X** (*you*).
 - **Named user** (*you*). Who uses the agent, the job it does for them, and where users and volume came from. Today all three mainnet renders are self-paid (the creator's own brand agent; two x402 exact, one through the live site, and one Altana session); say so unless an independent user has paid.
 - **Region** (optional, *you*).
-- **Logo, walkthrough video URL, demo URL, screenshots** (*you*). Screenshots are in `docs/screenshots/` (landing.png, brand-tab.png, verify-mainnet.png: the mainnet receipt). Demo URL: https://faceprint.onrender.com (filled in above).
+- **Logo and walkthrough video URL** (*you*). The README has `[VIDEO_URL]` and `[LOOPS_URL]` placeholders to replace.
+- **Screenshots**: in `docs/screenshots/`, as shown in the README: sepolia-creators.png, sepolia-brand-workspace.png, sepolia-creator-profile.png (Celo Sepolia), verify-mainnet.png (mainnet receipt #1), render-run-your-city.png (a real render). Demo URL: https://faceprint.onrender.com (filled in above).
 - **Public X post** (required for the Self track): a post from a team member with what you built, a demo clip and the repo link, tagging @selfxyz and @Celo.

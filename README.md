@@ -1,121 +1,240 @@
 # Faceprint
 
-Creators license their face for AI ads on their own terms and get paid per
-render. Consent is recorded on-chain on Celo and can be revoked at any time.
+**Creators license their face to AI agents on standing terms, and verified agents pay per render, on Celo.**
 
-Faceprint is the Celo build of Likeness, which exists on other chains; this
-repo is new code written from 5 Dec 2026.
+- Live app: https://faceprint.onrender.com (agents call `https://faceprint.onrender.com/api/render`)
+- Demo video: [VIDEO_URL]
+- Repo: https://github.com/rohitshukla11/Faceprint
+- Loops project: [LOOPS_URL]
 
-**Live on Celo mainnet:** https://faceprint.onrender.com. The website and the
-render service share one origin, and agents call
-`https://faceprint.onrender.com/api/render`
-([docs/HOSTING.md](docs/HOSTING.md)).
+Tracks: **Self Agent ID: Verified Agent Payments** and **Altana Smart Agentic Wallets**.
+Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245`.
 
-There is one user account type: the same wallet can license its own face
-(creator) and run a brand agent with an Altana wallet (brand). See
-[docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+## Screenshots
 
-> Status: contract (registry v2) on Celo Sepolia; render service, brand agent
-> CLI, dashboard and Sepolia demo implemented (synthetic faces only). On Celo
-> mainnet: FaceprintRegistry `0xdd89ee7a92155fcde9a28b10f592f046ed1b4773`,
-> faceprint-service is ERC-8004 agent #10302, and one real image was paid with
-> x402 `exact` and settled to the creator. The brand agent (ERC-8004 #10303, Self
-> #269) also paid for one image from an Altana session (0.05 USDT/day cap):
-> the over-cap video was blocked, and the session was revoked. Both mainnet
-> renders are self-paid ([docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md)).
-> Hosted on Render since 7 Dec 2026. Agent #10302's ERC-8004 record lists the
-> API endpoint `https://faceprint.onrender.com/api`
-> ([setAgentURI](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c)). The public site renders real images under a
-> $1-a-day cap; video is off. On 7 Dec, one image was paid through the live API
-> with x402 `exact`: receipt #3, also self-paid. The featured creator is licence #1,
-> the account holder's own face, with their signed consent.
+| | |
+|---|---|
+| ![Creators page with three licensed faces: the project author (real, own photo with consent) and two synthetic, AI-generated creators, each with price, video price, render count and expiry](docs/screenshots/sepolia-creators.png) | ![Brand workspace: Altana wallet funded, Self agent #269 verified, ERC-8004 identity, live spending session with a 0.2 USDC daily cap and 0.16 used](docs/screenshots/sepolia-brand-workspace.png) |
+| **Creators.** Each card shows a creator's standing terms; real and synthetic faces are labelled (Celo Sepolia). | **Brand workspace.** Altana wallet, Self Agent ID + ERC-8004, and a capped spending session (Celo Sepolia). |
+| ![Creator profile of the project author: listed, real creator with own photo and consent, terms on Celo, earnings, render count and the licence form](docs/screenshots/sepolia-creator-profile.png) | ![Verify page on Celo mainnet showing receipt #1: licensed and paid, attribution tag verified, self-paid, 0.02 USDT by x402 exact](docs/screenshots/verify-mainnet.png) |
+| **Creator profile.** Earnings, renders, and the form that sets the terms (Celo Sepolia). | **Verify.** Mainnet receipt #1: licensed and paid, tag verified, self-paid. |
+| ![A 9:16 AI-generated running ad, "Run your city", made from the consenting creator's reference photo](docs/screenshots/render-run-your-city.png) | |
+| **A real render.** Gemini image of the consenting creator, 9:16. | |
 
-## Layout
+## What it does
 
-| Path | What |
-| --- | --- |
-| `contracts/` | Foundry project: `FaceprintRegistry.sol` (licences, revoke, settle, receipts) |
-| `packages/chain/` | Shared viem clients, chain config, `tagged.ts` (the only way to send a tx) |
-| `service/` | Render service: Self Agent ID check, per-human quota, licence terms + do-not list, x402 v2 (`exact` + `faceprint-escrow`), mock renderer ([docs/SERVICE.md](docs/SERVICE.md)) |
-| `agent/` | Brand agent CLI: `render --as brand\|anon`; Self-signed requests, escrow paid from the account's Altana wallet with a session key |
-| `web/` | Dashboard (Next.js + wagmi): one login, Creator and Brand tabs, Verify page, Playwright tests ([docs/DASHBOARD.md](docs/DASHBOARD.md)) |
-| `scripts/` | `demo-sepolia.ts` (end-to-end demo), `check-tags.sh` |
-| `docs/` | `ACCOUNTS.md`, `SERVICE.md`, `ALTANA-SPIKE.md`, `REFERENCE.md`, `RESEARCH.md`, `HACKATHON.md` |
+1. **Creator licence.** A creator signs standing terms once, on Celo: price per image and per video, render cap, formats, expiry and a do-not list (for example no alcohol, no medical claims, no politics). They upload a reference photo with a consent signed by their wallet.
+2. **Verified agent, via Self.** Every request to `POST /api/render` is signed by the agent's Self Agent ID key. The service checks it on Celo mainnet before quoting a price: a real adult who passes OFAC, and a daily limit per person, keyed on Self's unique-person ID.
+3. **402 quote.** Only a verified agent inside the terms gets an x402 v2 `402 Payment Required` in USDT.
+4. **Payment.** Either x402 `exact` through the Celo facilitator, or the `faceprint-escrow` scheme, which the agent pays from the brand's Altana wallet with a session key.
+5. **Render.** Gemini renders the image (or a 4-second video) from the licensed reference photo.
+6. **On-chain receipt.** `FaceprintRegistry` pays the creator and emits a receipt keyed by the render's hash. Anyone can check it on the Verify page.
 
-## The brand agent is a managed agent
+**Refusals, each before any payment:**
 
-The brand agent runs on the Faceprint service as a managed agent: its keys
-sit on the service (sealed at rest). It can only spend inside the Altana
-session its owner grants from their own wallet: the allowlist is fixed to
-`USDC.approve` + `FaceprintRegistry.pay`, with a daily cap and an expiry,
-enforced on-chain by the owner's Altana account. The owner can revoke that
-session at any time from the dashboard, without the service. The Altana
-admin key never reaches the service: it is created and kept in the owner's
-browser, which grants the session to the agent's public session key.
+| Case | Answer |
+|---|---|
+| No Self Agent ID (unverified) | `403 unverified_agent` |
+| Over the per-human daily limit, across all of that person's agents | `429 quota_exceeded` |
+| Outside the terms: format, cap, expiry or do-not list | `403 out_of_terms` |
+| Licence revoked | `403 revoked` |
+| Over the Altana session's daily cap | the Altana account refuses the payment (`spend_limit_exceeded`) |
 
-## Standing licences, not per-ad approval
+## How it maps to the tracks
 
-Likeness on NEAR (likeness-near) asks the creator to approve each ad: a brand
-proposes an image or video, the creator reviews it, and only an approved ad is
-licensed. Faceprint uses standing licences instead. The creator signs their
-terms once, on-chain: price per image and per video, render cap, formats, expiry
-and a do-not list. Any verified agent can then render inside those terms without
-waiting for the creator, and anything outside them is refused before payment.
-That suits agents that buy renders on their own schedule. The creator keeps
-control through the terms, a revoke that takes effect at once (reference photos
-and videos are deleted too), and a public receipt for every render.
+### Self Agent ID: Verified Agent Payments
 
-## Chains
+- Self decides who is served. With no Self signature, the answer is 403 and no 402 is issued. Code: [service/src/app.ts](service/src/app.ts) (`POST /render`) and [service/src/self.ts](service/src/self.ts).
+- The daily limit belongs to the person, not the agent. Self #269 and #284 belong to the same human and share one count ([quota demo](docs/demo/quota-demo.txt)).
+- If an agent names an ERC-8004 identity, the same human must own it.
+- Mainnet: Self #269 signed every paid request. Two images were paid with x402 `exact` (receipts #1 and #3; #3 went through the live site), and one through the Altana session (receipt #2). See [Mainnet evidence](#mainnet-evidence).
 
-- Celo mainnet — chain id `42220`
-- Celo Sepolia — chain id `11142220`
+### Altana Smart Agentic Wallets
 
-## Develop
+- The brand agent never holds the brand's funds. The brand's Altana wallet grants it a session key that can only call `USDT.approve` + `FaceprintRegistry.pay`, under a daily cap and an expiry. Code: [packages/chain/src/altana.ts](packages/chain/src/altana.ts).
+- Mainnet run: the grant set a 0.05 USDT/day cap; one image was paid through the session (receipt #2); a 0.06 video was blocked by the account; the session was revoked, and the next payment was refused. See [Mainnet evidence](#mainnet-evidence).
+- The admin key stays with the owner: it is created in their browser and never reaches the service. Notes for Altana: [docs/ALTANA-REVIEW.md](docs/ALTANA-REVIEW.md).
+
+## Mainnet evidence
+
+Celo mainnet, chain 42220. Full detail: [docs/MAINNET-EVIDENCE.md](docs/MAINNET-EVIDENCE.md).
+
+**All mainnet renders are self-paid.** The builder is both the creator (licence #1, their own face) and the human behind the paying agent. No independent user has paid yet.
+
+| What | Link |
+|---|---|
+| FaceprintRegistry (deploy) | [0xdd89…4773](https://celo.blockscout.com/address/0xdd89ee7a92155fcde9a28b10f592f046ed1b4773) · [deploy tx](https://celo.blockscout.com/tx/0x296aa2faf3b7bff4445f82f36254e88c0544ed4b30cffa6538edcc377c911a5d) |
+| faceprint-service, ERC-8004 #10302 (PayTo `0x245C…9A56`) | [8004scan](https://8004scan.io/agents/celo/10302) · [register tx](https://celo.blockscout.com/tx/0x971d2e3793d7aecf7d9cad3c395cd4da3e2fc9900cec1e6fe324199ab647f261) |
+| #10302 `setAgentURI`: API endpoint `https://faceprint.onrender.com/api` | [0xc724…cc9c](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c) |
+| Brand agent, ERC-8004 #10303 (agentWallet = Altana wallet) | [8004scan](https://8004scan.io/agents/celo/10303) · [register tx](https://celo.blockscout.com/tx/0x5a36bc49de0ae4da2b1932ef4e040e10f61e2e84e951e732d73e8445c2028406) |
+| Brand agent, Self #269 (key `0x8d6D…e602`); second agent of the same person, Self #284 | [#269 key](https://celo.blockscout.com/address/0x8d6D833d838875629b8668Afbc4116cC046Be602) · [#284 key](https://celo.blockscout.com/address/0xCc828672b63fD30783F47Cfa67bBcbe8095a10FD) |
+| Licence #1: the builder's own face, 0.02 USDT per image | [0x392b…d5ab](https://celo.blockscout.com/tx/0x392ba8298a9a44bc039e67e888db3636449ce794e5cd62ff3dccdfd01b68d5ab) |
+| Receipt #1: x402 `exact`, facilitator payment, then `settleDirect` | [0x6891…933b](https://celo.blockscout.com/tx/0x6891a433e5ee06b31c81fa5145c79698308f7eb98d7ec414d0eeb7cca7fb933b) (untagged) · [0xe171…e245](https://celo.blockscout.com/tx/0xe1711e1e45c10cc8633ce00a88a76ecf7b0f619fb5461caacd4c5c188341e245) |
+| Altana session grant: 0.05 USDT/day, 24 h | [0xd945…40c9](https://celo.blockscout.com/tx/0xd945f4b03ae4e03adb03c37ae9f68effc627e08a47d73f0f032d935b7f2240c9) (untagged) |
+| Altana session pay, 0.02 USDT into escrow (tag `altana,celo_ec48d82b2245`) | [0xd5ef…b29a](https://celo.blockscout.com/tx/0xd5ef76e87ca8a81f304c943652b9ef6905ce710ed28092adb0d540974391b29a) |
+| Receipt #2: `settle` from escrow | [0x42cd…6908](https://celo.blockscout.com/tx/0x42cdf9df5eb1eb492ddc93ac6104fa4158b9f7af03c6b148b597383add9f6908) |
+| 0.06 USDT video over the 0.05 cap: blocked, `spend_limit_exceeded` | no transaction |
+| Altana session revoke; the next payment was blocked | [0x6fc4…3f89](https://celo.blockscout.com/tx/0x6fc49e46e457ce6ff39a11cb6be926dac2f30e2478f903783cd352c3e15c3f89) (untagged) |
+| Receipt #3, through the live site: x402 `exact`, then `settleDirect` | [0x8fdf…5969](https://celo.blockscout.com/tx/0x8fdff4c25f071565893e9b126dc40de230e6ec8936a17d31cb59f30277cf5969) (untagged) · [0x7311…0b6c](https://celo.blockscout.com/tx/0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c) |
+
+Every transaction Faceprint sends carries `celo_ec48d82b2245` (ERC-8021), checked with `verify:tx`. A few carry no tag because other parties send them:
+- the Celo facilitator's payments;
+- Altana's grant and revoke intents.
+
+The Altana session pay carries Altana's `altana,celo_ec48d82b2245`.
+
+## How to test
+
+### a. In the browser (2 minutes, free)
+
+1. Open https://faceprint.onrender.com and go to **Creators**. Licence #1 is the builder's own face, labelled "Real creator · own photo, signed consent".
+2. Open **Verify** and paste receipt #3's settle transaction:
+   `0x7311ef034e4c46b7305fdd32204084acb3a4471f3566c901d8f4b2b774350b6c`
+   or its renderHash `0xb8dd61d909524a1f19d08ea62b8d7c98cf05fdb1e86d1525a804266c77235ce3`
+   ([direct link](https://faceprint.onrender.com/verify?q=0xb8dd61d909524a1f19d08ea62b8d7c98cf05fdb1e86d1525a804266c77235ce3)).
+   You should see: **Receipt #3 · Licensed and paid**, licence #1, 0.02 USDT (x402 exact), 9:16, the badges "attribution tag verified" and "self-paid", and links to the settle and payment transactions.
+3. Open **Dashboard** without connecting a wallet and click **Try as anonymous bot**. You should see a **403** `unverified_agent` (`no_self_signature`), and no 402 is issued.
+
+### b. As an agent
+
+With no Self signature, the answer is 403:
 
 ```bash
-pnpm install
-cp .env.example .env   # fill locally; never commit
-pnpm test              # tag guard + TS unit tests + forge tests
+curl -s -X POST https://faceprint.onrender.com/api/render \
+  -H 'content-type: application/json' \
+  -d '{"licenceId":1,"format":"9:16","prompt":"a running club ad"}'
 ```
 
-Every transaction goes through `packages/chain/src/tagged.ts`, which appends
-the ERC-8021 attribution suffix and refuses to send if `ATTRIBUTION_CODE` is
-unset. The one exception is Altana smart-wallet intents. They go through
-`packages/chain/src/altana.ts`, which hands the same code to Altana as its
-`appCode` (tag `altana,<code>`), so they are not tagged twice. Both are
-checked on-chain with `verifyTx`. `scripts/check-tags.sh` fails the build if
-any other file sends a transaction or imports the Altana SDK. No
-`forge --broadcast`: deploys use the same tagged sender.
+```json
+{"error":"unverified_agent","reason":"no_self_signature"}
+```
 
-Payment amounts are always token atomic units. The payment token is USDC on
-Celo Sepolia and USDT on Celo mainnet (`packages/chain/src/networks.ts`).
+With a Self-verified agent, the answer is 402. The agent CLI signs each request with your own Self Agent ID key ([register an agent with Self](https://docs.self.xyz/docs/agent-id/overview/)). Keep the key in a gitignored file; the CLI never prints it.
+
+```bash
+git clone https://github.com/rohitshukla11/Faceprint && cd Faceprint && pnpm install
+mkdir -p .self && chmod 700 .self
+# your own Self agent key, in .self/judge.mainnet.session.json:
+#   {"secrets":{"agentPrivateKey":"0x…"}}
+FACEPRINT_CHAIN=celo pnpm --filter @faceprint/agent render -- \
+  --as brand --self-agent judge --pay quote \
+  --licence 1 --format 9:16 --prompt "a running club ad" \
+  --url https://faceprint.onrender.com/api
+```
+
+The command prints `✓ self: Self Agent ID verified (adult human, OFAC check)`, then a 402 with x402 v2 `accepts`:
+- `scheme: "exact"`, network `eip155:42220`, `amount: "20000"` (0.02 USDT);
+- `payTo: 0x245CC5c35388842454faf172172b2b4031Aa9A56`.
+
+`--pay quote` stops at the 402, so nothing is paid. The `faceprint-escrow` scheme is offered as well when the request names an ERC-8004 agent that the same human owns.
+
+To pay for real, swap `--pay quote` for `--pay exact` and add `ATTRIBUTION_CODE=celo_ec48d82b2245`. Your agent's key needs 0.02 USDT on Celo mainnet.
+
+- The per-human limit is 10 renders a day, shared by all of one person's agents.
+- The public site also caps real images at 20, and $1, a day.
+- Video is off on the public site.
+
+### c. Locally (no keys needed)
+
+Needs Node ≥ 22.12, pnpm 12, and [Foundry](https://getfoundry.sh) for the contract tests.
+
+```bash
+git clone https://github.com/rohitshukla11/Faceprint && cd Faceprint
+pnpm install
+pnpm test
+```
+
+Expected:
+
+| Suite | Result |
+|---|---|
+| tag guard | `check-tags: ok (all sends go through tagged.ts)` |
+| forge | 55 tests passed (`FaceprintRegistry.t.sol`) |
+| vitest, `packages/chain` | 55 tests in 6 files |
+| vitest, `service` | 94 tests in 4 files |
+| `agent` | type-checks |
+
+**Optional: the Sepolia demo.** It needs your own keys.
+- It runs on Celo Sepolia (testnet CELO and USDC) with the mock renderer, so there is no Gemini cost.
+- Self Agent IDs are still checked on Celo mainnet, so it needs a Self agent.
+
+It needs, in gitignored env files:
+- `ATTRIBUTION_CODE`;
+- `USER_PRIVATE_KEY`, a Sepolia account with CELO and USDC;
+- the service's `SERVICE_PRIVATE_KEY` and `MEDIA_ENCRYPTION_KEY`;
+- a Self agent session in `.self/brand-agent.mainnet.session.json`;
+- an Altana Sepolia session from `pnpm --filter @faceprint/chain grant:session -- --send`, plus `BRAND_AGENT_SESSION_KEY`.
+
+```bash
+FACEPRINT_CHAIN=celoSepolia pnpm --filter @faceprint/service start   # mock renderer unless RENDER_REAL=1
+pnpm demo:sepolia                  # plan: checks prerequisites, sends nothing
+pnpm demo:sepolia -- --send        # anon 403 → paid render + receipt → over the Altana cap → revoke → 403 revoked
+```
+
+The service listens on `http://localhost:8402`. Recorded runs are in [docs/SEPOLIA-EVIDENCE.md](docs/SEPOLIA-EVIDENCE.md).
+
+### With your own wallet
+
+Connect a wallet on the live site and open **Brand**. You get a new, empty workspace: no receipts, and the three setup steps (Altana wallet, agent identity, spending session) still to do. The Altana wallet's admin key is generated in your browser and never sent to the service.
+
+On the **Creator** tab you can sign your own terms, which is one transaction from your wallet.
+
+Setting up an Altana wallet on mainnet costs about **11 CELO** in Altana relay fees: the first session grant registers the key (10.8 CELO measured). Try that part on Celo Sepolia, where a grant costs about 0.42 CELO.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Brand agent CLI<br/>Self key + Altana session key] -- signed POST /api/render --> W
+  J[Browser] --> W[Website<br/>Next.js]
+  W -- /api/* forwarded unchanged --> S[Render service<br/>Hono]
+  S -- verify signature --> SELF[Self Agent ID<br/>registry, Celo mainnet]
+  S -- exact payment --> F[Celo x402 facilitator]
+  B -- escrow pay via session --> A[Altana smart wallet]
+  A --> R[FaceprintRegistry]
+  S -- settle / settleDirect, tagged --> R
+  S -- render --> G[Gemini]
+  S --- D[(/data: encrypted photos,<br/>receipts, quotas)]
+```
+
+- **[contracts/](contracts/)**: `FaceprintRegistry.sol` holds the licences, revoke, escrow pay and refund, `settle` / `settleDirect`, and receipts keyed by render hash.
+- **[service/](service/)**: the render service. It runs the Self check, the per-human quota, licence terms and the do-not list, and x402 v2 (`exact` + `faceprint-escrow`), then calls Gemini ([docs/SERVICE.md](docs/SERVICE.md)).
+- **[agent/](agent/)**: the brand agent CLI. It signs requests with Self and pays by x402 `exact` or from an Altana session.
+- **[web/](web/)**: the website. It has Creators, Verify, and a dashboard with Creator and Brand tabs ([docs/DASHBOARD.md](docs/DASHBOARD.md), [docs/ACCOUNTS.md](docs/ACCOUNTS.md)).
+- **[packages/chain/](packages/chain/)**: viem clients, network config, and `tagged.ts`, the only way to send a transaction. It also holds `altana.ts` and the deploy and mainnet scripts.
+- **Hosting**: one container on Render. The website and the service share one origin, and the service listens on loopback only ([docs/HOSTING.md](docs/HOSTING.md)).
+
+## Consent and safety
+
+- **Standing licences, not per-ad approval.** The creator's signed terms decide what an agent may make. Anything outside them is refused before payment.
+- **Do-not list.** The terms carry a do-not list, stored as a hash on-chain. A prompt that matches it is refused with `403 out_of_terms`.
+- **Revoke.** Revoking stops renders at once, and the service deletes the creator's reference photos and rendered media.
+- **Labels.** Videos are always shown under "AI-generated · licensed likeness", and their C2PA / SynthID metadata from Gemini is kept untouched (never re-encoded). Renders paid by the creator's own agent are labelled **self-paid**. Real and synthetic creators are labelled on the site.
+- **Real faces.** A real face is used only with the creator's consent, signed by their wallet. On mainnet, the one real face is the builder's own.
+- **Synthetic faces on testnet.** Every other creator is synthetic and labelled "Synthetic · AI-generated".
+- **Privacy.** Reference photos are encrypted at rest and never public. Secrets stay server-side.
 
 ## Known limitations
 
-- **`exact` path: payment before `settleDirect`.** With standard x402 `exact`, the
-  Celo facilitator moves the agent's payment to the service before the service
-  calls `FaceprintRegistry.settleDirect` to pay the creator. If `settleDirect`
-  fails (for example, the licence is revoked in between), the agent has paid
-  and the creator is not paid automatically. Today the service answers 502
-  `settle_failed` with the payment tx; refund or retry is the next step. The
-  escrow path (Altana session → `FaceprintRegistry.pay`) does not have this gap:
-  a job that is not settled can be refunded to the payer from the registry.
-- The Celo facilitator does not add an ERC-8021 tag to its settlement tx; every
-  transaction Faceprint sends is tagged.
+- **`exact` path: payment before `settleDirect`.** With standard x402 `exact`, the Celo facilitator moves the agent's payment to the service first. Then the service calls `FaceprintRegistry.settleDirect` to pay the creator. If `settleDirect` fails (for example, the licence was revoked in between), the agent has paid and the creator is not paid automatically. Today the service answers 502 `settle_failed` with the payment transaction, and refund or retry is manual. The escrow path (Altana session → `FaceprintRegistry.pay`) has no such gap: an unsettled job can be refunded to the payer from the registry.
+- The Celo facilitator adds no ERC-8021 tag to its settlement transaction.
+- All mainnet renders so far are self-paid.
+- Video is off on the public site, because a real video costs about $0.32 in model fees.
 
 ## What's next
 
-- **Per-render approval mode:** an opt-in licence setting under which each
-  render (or video) waits for the creator to approve it before it is settled
-  and delivered; the escrow job is refunded if the creator declines.
-- Video storage on a private R2 bucket for the hosted service (the code is in place).
+- **Per-render approval mode:** an opt-in licence setting under which each render waits for the creator's approval. If the creator declines, the escrow job is refunded.
+- Video storage on a private bucket for the hosted service (the code is in place).
+- Refunds for the `exact` path when `settleDirect` fails.
 
-## Third-party licences
+## Prior work
 
-- `@selfxyz/agent-sdk` (Self Agent ID) is licensed **BUSL-1.1**. Faceprint
-  uses it only as an npm dependency. No Self source is vendored or copied
-  into this repo.
-- Other dependencies (viem, `@celo/attribution-tags`, OpenZeppelin,
-  forge-std, `@altananetwork/sdk`) are MIT or Apache-2.0.
+Likeness, the same idea, exists on other chains (likeness-near, likeness-ai and likeness-paypal). Faceprint is new code written from 5 Dec 2026 for this hackathon, and no code was copied from those builds. Faceprint adds standing licences in place of Likeness on NEAR's per-ad approval.
 
-Test faces are synthetic only.
+**Third-party licences:**
+- `@selfxyz/agent-sdk` (Self Agent ID) is **BUSL-1.1**. Faceprint uses it only as an npm dependency; no Self source is vendored.
+- The other dependencies (viem, `@celo/attribution-tags`, OpenZeppelin, forge-std, `@altananetwork/sdk`) are MIT or Apache-2.0.
+
+## Licence
+
+[MIT](LICENSE), Copyright 2026 Rohit Shukla.
