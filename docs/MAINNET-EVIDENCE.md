@@ -118,7 +118,7 @@ https://faceprint.onrender.com/verify?q=0x49c218e8aab21e69a54865f435ab9b6ef7f885
 
 The account holder is both the brand and the creator, so the paid render is
 **self-paid**. Scripts: `agents:register`, `altana:mainnet`, `grant:session`, and
-the agent CLI `render` (escrow path). Every send was quoted first.
+the agent CLI `render` (escrow path), against a mainnet service run locally (receipt #2 came before the live site was up). Every send was quoted first.
 
 | Step | From | Transaction / result |
 |---|---|---|

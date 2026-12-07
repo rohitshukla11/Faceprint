@@ -60,8 +60,9 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 
 - The brand agent never holds the brand's funds. The brand's Altana wallet grants it a session key that can only call `USDT.approve` + `FaceprintRegistry.pay`, under a daily cap and an expiry. Code: [packages/chain/src/altana.ts](packages/chain/src/altana.ts).
 - Mainnet, two full runs, each with a 0.05 USDT/day cap:
-  - 6 Dec: grant → one image paid through the session (receipt #2) → a 0.06 video blocked by the cap → revoke → the next payment refused.
+  - 6 Dec, agent CLI against a mainnet service run locally (before the live site was up): grant → one image paid through the session (receipt #2) → a 0.06 video blocked by the cap → revoke → the next payment refused.
   - 7 Dec, through the live site: grant → two images paid through the session (receipts #5 and #6) → a third payment blocked by the cap (`spend_limit_exceeded`) → revoke → the next payment refused ("Key hash … is unknown").
+- Both runs used the agent CLI (`agent/`) as the brand's agent. The live site's Brand tab can also pay from a session for agents it manages ([service/src/brand.ts](service/src/brand.ts)), but no mainnet payment has gone through it yet.
 - See [Mainnet evidence](#mainnet-evidence), and the unedited terminal output of the 7 Dec run, grant → two paid renders → over-cap refusal → revoke → agent stopped: [docs/demo/altana-mainnet-session.txt](docs/demo/altana-mainnet-session.txt).
 - The admin key stays with the owner: it is created in their browser and never reaches the service.
 - Altana wallet (for XP): `0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB`.

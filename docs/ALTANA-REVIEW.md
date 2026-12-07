@@ -3,6 +3,8 @@
 These notes are for the SDK - Bug Report channel in Altana's Telegram. Each
 finding comes from our own runs, and each can be reproduced from this repo.
 
+**Posted:** https://t.me/c/4417581467/15/237 (SDK - Bug Report channel; logged by Altana as #205), with the mainnet grant and pay hashes and the Altana wallet `0x805e788b7fc7eE7A9Fccf294c73A095b229FceeB`.
+
 - **SDK:** `@altananetwork/sdk` 1.2.0.
 - **Client setup:** `createClient({ appCode, agentIdentity: false })`, relay fees in CELO (`feeToken: NATIVE_TOKEN`).
 - **Use case:** a brand's agent pays FaceprintRegistry from an Altana session key:
