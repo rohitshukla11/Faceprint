@@ -14,7 +14,7 @@ browser calls the same origin, so it needs no cross-origin access. The service
 listens only on loopback, so `/api` is the only way in.
 
 - **Build:** the repo-root `Dockerfile` builds the website and the service.
-  - Defaults: Celo mainnet, images only (`VIDEO_ENABLED=0`, `VIDEO_REAL=0`), injected wallets only (no WalletConnect).
+  - Defaults: Celo mainnet, images only (`VIDEO_ENABLED=0`, `VIDEO_REAL=0`), injected wallets only (no WalletConnect). The live deployment turns real video on (see below).
 - **Start:** `docker/start.sh` runs both processes. If either one exits, it stops the other and exits non-zero, so the host restarts the container.
 - **State:** photos, receipts, quotas and the daily spending caps live on **`/data`**, a persistent disk.
 - **Receipt seed:** `deployments/mainnet-receipts.json` holds the public receipt labels. A fresh disk loads them, so Verify shows receipts #1 and #2 in full.
@@ -46,7 +46,7 @@ These are set in the image and need no change:
 - `FACEPRINT_CHAIN=celo`, `FACEPRINT_MAINNET=confirm`;
 - `BASE_PATH=/api`;
 - `DATA_DIR=/data`, `MEDIA_DIR=/data/media`;
-- `VIDEO_ENABLED=0`, `VIDEO_REAL=0`;
+- `VIDEO_ENABLED=1`, `VIDEO_REAL=1` on the live site: real video, at most 8 videos and $3 of generation spend per UTC day (hard limits in `service/src/video.ts`);
 - `SEED_BRAND_AGENT=0`;
 - `PORT=10000`;
 - `ATTRIBUTION_CODE`, which is public.

@@ -27,7 +27,7 @@ Status as of 7 Dec 2026, so every claim matches what runs:
 - **Labels:** renders where the brand and the creator are the same person are labelled **self-paid**.
 - **Live:** https://faceprint.onrender.com (website and API on one origin; agents call `/api/render`).
   - faceprint-service's ERC-8004 record (#10302) lists the endpoint `https://faceprint.onrender.com/api` ([setAgentURI](https://celo.blockscout.com/tx/0xc724c29435b27fe4d2414fe036f2e473480ecb37fcd4cb42a521af01d47ecc9c)).
-  - Real images are on, capped at $1 a day; video is off on the public site except for demos.
+  - Real images are on, capped at $1 a day; real video is on too, capped at 8 videos and $3 of generation spend a day.
   - The featured creator is licence #1: the account holder's own face. Their reference photo was uploaded to the live site with a fresh consent signed by their wallet (no transaction).
 
 ---

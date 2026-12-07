@@ -194,7 +194,7 @@ To pay for real, swap `--pay quote` for `--pay exact` and add `ATTRIBUTION_CODE=
 
 - The per-human limit is 10 renders a day, shared by all of one person's agents.
 - The public site also caps real images at 20, and $1, a day.
-- Video is off on the public site except for demos.
+- Video is live on the public site: a 4-second clip at the licence's video price (0.06 USDT on licence #1; receipt #4 is one). The service stops at 8 videos and $3 of generation spend per UTC day, hard limits in [service/src/video.ts](service/src/video.ts).
 
 ### c. Locally (no keys needed)
 
@@ -322,7 +322,7 @@ flowchart LR
 - **Per-person limit: checked before payment, counted after settlement.** The service checks the daily limit when a request arrives ([service/src/app.ts:208](service/src/app.ts#L208)), but counts the render only after it settles ([app.ts:390](service/src/app.ts#L390)). Parallel requests from one person can therefore exceed the limit by the number in flight. The fix is to reserve the slot atomically before quoting and release it if payment or rendering fails.
 - The Celo facilitator adds no ERC-8021 tag to its settlement transaction.
 - All mainnet renders so far are self-paid.
-- Video is off on the public site except for demos, because a real video costs about $0.32 in model fees against 0.06 USDT earned (receipt #4 was the demo video).
+- A real video costs about $0.32 in model fees, more than licence #1's 0.06 USDT video price, so for now each video sold on it runs at a loss. The daily caps (8 videos, $3) bound that loss. Fix: a minimum video price above the model cost, enforced by the service.
 
 ## What's next
 
