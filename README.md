@@ -47,8 +47,9 @@ Every transaction Faceprint sends carries the attribution tag `celo_ec48d82b2245
 
 **Why Self, not an API key.** An API key identifies a customer account. Anyone can open ten of them, and the key says nothing about who is behind it. Licensing a real person's face needs more:
 - **A real, accountable person behind each order.** Self proves the agent's human is an adult who passes OFAC, before any price is quoted and before the face is used.
+- **How the request is checked.** The Self signature is verified over the raw request body (`body: raw`, [app.ts:188](service/src/app.ts#L188)), and the SDK rejects a signature whose timestamp is more than 5 minutes old. There is no per-request nonce, so a captured request could be replayed within those 5 minutes. A replay still can't get a second render for one payment: an escrow job can be used once ([app.ts:296](service/src/app.ts#L296), `job_already_used`), and an x402 `exact` authorization can settle only once. OFAC is read from the credentials the verifier returns and must pass both name-based checks ([self.ts:44](service/src/self.ts#L44)), instead of the SDK's `requireOFAC()`, so the refusal reason names the failed check.
 - **Limits per person, not per agent.** The daily limit is keyed on Self's unique-person ID, so a second agent of the same person shares it (#269 and #284 share one count).
-- **No signup and no personal data stored.** The service asks for no name or passport data: it uses only the age and OFAC results. It keeps only the Self agent ID, its owner's wallet address and the anonymous per-person ID. Any agent with a Self Agent ID can call the API directly, with no key to hand out or revoke.
+- **No signup and no personal data stored.** The service asks for no name or passport data: it uses only the age and OFAC results. It keeps the Self agent ID, the agent's address, its owner's wallet address and the anonymous per-person ID. A refused request is logged with the same fields. Any agent with a Self Agent ID can call the API directly, with no key to hand out or revoke.
 
 - Self decides who is served. With no Self signature, the answer is 403 and no 402 is issued. Code: [service/src/app.ts](service/src/app.ts) (`POST /render`) and [service/src/self.ts](service/src/self.ts).
 - The daily limit belongs to the person, not the agent. Self #269 and #284 belong to the same human and share one count ([quota demo](docs/demo/quota-demo.txt)).
@@ -124,6 +125,19 @@ Set up once:
 git clone https://github.com/rohitshukla11/Faceprint && cd Faceprint && pnpm install
 mkdir -p .self && chmod 700 .self   # then add .self/myagent.mainnet.session.json
 ```
+
+**No Self Agent ID yet?** Register one with Self's CLI. It creates the agent key and writes the session file the render command reads. You scan a QR with the Self app (passport or Aadhaar), and no wallet is needed:
+
+```bash
+cd agent
+pnpm exec self-agent register init --mode wallet-free --network mainnet --minimum-age 18 --ofac \
+  --out ../.self/myagent.mainnet.session.json
+pnpm exec self-agent register open --session ../.self/myagent.mainnet.session.json   # prints a URL: open it, scan the QR
+pnpm exec self-agent register wait --session ../.self/myagent.mainnet.session.json   # returns the agentId once it is on-chain
+cd ..
+```
+
+These exact commands registered Self #299 (wallet-free, Aadhaar), whose agent then bought receipt #7. Self's relayer pays for the registration. The service caches an agent's on-chain status for 60 seconds, so wait a minute after `wait` returns before the first request.
 
 Then the one command:
 
